@@ -1345,10 +1345,12 @@ test('an order the restaurant never took is marked, not deleted, and says so in 
   await c.settled();
   const row = await orderRow(env, reference);
 
-  const form = new URLSearchParams({ id: row.id, reason: 'We were closed', day: '2026-08-14' });
+  // Sent as the admin page sends it: from the site's own origin, naming the revision the
+  // owner was looking at (migration 0009).
+  const form = new URLSearchParams({ id: row.id, reason: 'We were closed', day: '2026-08-14', revision: '0' });
   const marked = await worker.fetch(new Request('https://kairo1980.de/admin/orders/cancel', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', cookie },
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', cookie, Origin: 'https://kairo1980.de' },
     body: form
   }), env, c);
   assert.equal(marked.status, 303, 'a refresh must not repeat it');
@@ -1369,8 +1371,8 @@ test('an order the restaurant never took is marked, not deleted, and says so in 
   // Reversible: pressed by mistake, put back.
   await worker.fetch(new Request('https://kairo1980.de/admin/orders/cancel', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', cookie },
-    body: new URLSearchParams({ id: row.id, restore: '1' })
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', cookie, Origin: 'https://kairo1980.de' },
+    body: new URLSearchParams({ id: row.id, restore: '1', revision: '1' })
   }), env, c);
   const restored = await orderRow(env, reference);
   assert.equal(restored.cancelled_at, null);

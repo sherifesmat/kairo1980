@@ -1094,6 +1094,12 @@ async function settlement(request, env, url) {
 const ORDERS_REPORT_CAP = 2000;
 
 /** A UTC instant as SQLite writes it: 'YYYY-MM-DD HH:MM:SS'. */
+/** 'YYYY-MM-DD' of the calendar day after this one. */
+function dayAfter(dateISO) {
+  const [y, m, d] = String(dateISO).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
+
 function sqliteUTC(instant) {
   return new Date(instant).toISOString().slice(0, 19).replace('T', ' ');
 }
@@ -1126,12 +1132,18 @@ async function ordersReport(request, env, url) {
   const from = (url.searchParams.get('from') || '2000-01-01').slice(0, 10);
   const to = (url.searchParams.get('to') || '9999-12-30').slice(0, 10);
   const startsAt = sqliteUTC(instantOf(from, '00:00'));
-  const endsAt = sqliteUTC(instantOf(to, '00:00') + 24 * 60 * 60 * 1000);
+  // The first moment of the day after `to`, found as that day's own midnight: a day is
+  // 23 or 25 hours long when the clocks change, so "midnight plus 24 hours" cut the last
+  // hour off the autumn Sunday and reached into the Monday in spring.
+  const endsAt = sqliteUTC(instantOf(dayAfter(to), '00:00'));
 
   const { results } = await env.DB.prepare(
     `SELECT o.id, o.reference, o.order_type, o.business, o.pay_method, o.postcode, o.town,
             o.lines, o.subtotal, o.discount, o.fee, o.total, o.currency,
             o.requested_time, o.created_at, o.cancelled_at, o.cancelled_reason,
+            o.revision, o.fulfilment_source, o.fulfilment_confirmed_at,
+            (SELECT e.actor FROM order_events e
+              WHERE e.order_id = o.id AND e.revision = o.revision) AS last_actor,
             o.customer_name, o.customer_phone, o.customer_address,
             o.customer_company, o.details_purged_at,
             p.provider, p.status AS payment_status, p.refunded_amount,
@@ -1177,6 +1189,15 @@ async function ordersReport(request, env, url) {
         cancelled: !!o.cancelled_at,
         cancelledAt: asInstant(o.cancelled_at),
         cancelledReason: o.cancelled_reason || null,
+        // The owner's word that it was delivered or handed over (PO-17): when he SAID
+        // so and how, never when the food arrived -- the site cannot see that. Always
+        // the whole group, so a reader can tell "not confirmed" from an older site.
+        fulfilled: !!o.fulfilment_source,
+        fulfilmentSource: o.fulfilment_source || null,
+        fulfilmentConfirmedAt: asInstant(o.fulfilment_confirmed_at),
+        fulfilmentActor: o.fulfilment_source ? (o.last_actor || null) : null,
+        // Counts every change to what became of the order, so a reader can order them.
+        revision: o.revision ?? 0,
         business: !!o.business,
         payMethod: o.pay_method,          // onsite | online
         postcode: o.postcode,

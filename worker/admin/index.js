@@ -14,6 +14,7 @@ import {
 import { loginPage, dashboardPage, newNonce, adminHeaders } from './pages.js';
 import { sendTestNotification } from '../notify.js';
 import * as ordersView from './orders.js';
+import * as po17View from './po17.js';
 import * as salesView from './sales.js';
 import * as dishesView from './dishes.js';
 import * as pricesView from './prices.js';
@@ -181,6 +182,13 @@ export async function handle(request, env, url) {
   if (path === '/admin/orders/cancel' && method === 'POST') {
     return ordersView.cancel(request, env, url);
   }
+  /* Delivered, or handed over (PO-17): the owner's word, recorded as his. */
+  if (path === '/admin/orders/delivered' && method === 'POST') {
+    return ordersView.delivered(request, env, url);
+  }
+  /* PO-17, once: the 30 orders before the button. Inert after it has run. */
+  if (path === '/admin/po17' && method === 'GET') return po17View.page(request, env);
+  if (path === '/admin/po17' && method === 'POST') return po17View.save(request, env, url);
   if (path === '/admin/sales' && method === 'GET') return salesView.page(request, env, url);
   if (path === '/admin/dishes' && method === 'GET') return dishesView.page(request, env, url);
   if (path === '/admin/dishes' && method === 'POST') return dishesView.save(request, env);

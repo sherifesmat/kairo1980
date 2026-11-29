@@ -18,6 +18,7 @@
 import { layout, esc, newNonce, adminHeaders } from './pages.js';
 import { berlinDay } from '../berlin.js';
 import { moneyState } from '../payments/store.js';
+import { fromOurOwnPage, revisionOf, transition } from './fulfilment.js';
 
 const money = (cents) => (cents / 100).toFixed(2).replace('.', ',') + ' €';
 const clock = (iso) => (iso || '').slice(11, 16);
@@ -115,7 +116,7 @@ export async function page(request, env, url) {
 
   const nonce = newNonce();
   return new Response(
-    render({ day, orders, orphans, unfinished, totals, nonce, conflicts }),
+    render({ day, orders, orphans, unfinished, totals, nonce, conflicts, note: url.searchParams.get('note') }),
     { headers: adminHeaders(nonce) }
   );
 }
@@ -150,6 +151,8 @@ const CSS = `
  .cancel button{flex:none;padding:7px 12px;border:1px solid #d8cbb0;background:#faf7f2;
    font:inherit;cursor:pointer}
  .cancel button.undo{background:#eef3ea}
+ .cancel button.done{background:#31601f;border-color:#31601f;color:#fff;font-weight:700}
+ .tag.done{background:#eef6ea;border-color:#bcd8b0;color:#31601f;font-weight:700}
  .ref{font-weight:700;font-size:16px;letter-spacing:.04em}
  .when{color:#7a6030;font-size:12.5px}
  .tag{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;
@@ -184,6 +187,17 @@ const CSS = `
    guest on the telephone actually asked. `approved` is the one that cannot
    promise: the guest agreed, the capture never ran, and the webhook may still
    complete it — so it is described as unfinished rather than as refused. */
+/* What the last button press did, said once at the top of the page. "changed" is the
+   honest answer to a stale page or a second tab: nothing was done, look again. */
+const NOTES = {
+  confirm: 'Marked as delivered.',
+  retract: 'The delivered mark was taken back.',
+  cancel: 'Marked as not taken.',
+  restore: 'Put back.',
+  changed: 'Nothing was changed: this order changed meanwhile. Look at it again below.',
+  invalid: 'Nothing was changed: that request did not name an order.'
+};
+
 const STOPPED_ON = {
   created: ['NOT APPROVED',
     'The payment window opened and the guest has not approved it. Nothing has been taken so far.'],
@@ -211,7 +225,7 @@ function shiftDay(day, n) {
   return date.toISOString().slice(0, 10);
 }
 
-export function render({ day, orders, orphans, unfinished, totals, nonce, conflicts = [] }) {
+export function render({ day, orders, orphans, unfinished, totals, nonce, conflicts = [], note = null }) {
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const prev = shiftDay(day, -1);
   const next = shiftDay(day, 1);
@@ -261,16 +275,32 @@ export function render({ day, orders, orphans, unfinished, totals, nonce, confli
        still happened, the guest may ring about it, and the kitchen needs to see
        that it is NOT to be cooked rather than simply not see it. */
     const cancelled = !!o.cancelled_at;
+    /* Delivered or handed over (PO-17): the owner's word, because the site cannot see
+       it happen. Every form carries the revision the owner is looking at, so a second
+       tab or a stale page changes nothing (migration 0009). */
+    const fulfilled = !!o.fulfilment_source;
+    const handed = delivery ? 'Delivered' : 'Handed over';
+    const keep = `<input type="hidden" name="id" value="${esc(o.id)}">
+           <input type="hidden" name="day" value="${esc(day)}">
+           <input type="hidden" name="revision" value="${esc(o.revision ?? 0)}">`;
     const mark = cancelled
       ? `<form class="cancel" method="post" action="/admin/orders/cancel">
-           <input type="hidden" name="id" value="${esc(o.id)}">
-           <input type="hidden" name="day" value="${esc(day)}">
+           ${keep}
            <input type="hidden" name="restore" value="1">
            <button class="undo" type="submit">Put it back</button>
          </form>`
-      : `<form class="cancel" method="post" action="/admin/orders/cancel">
-           <input type="hidden" name="id" value="${esc(o.id)}">
-           <input type="hidden" name="day" value="${esc(day)}">
+      : fulfilled
+        ? `<form class="cancel" method="post" action="/admin/orders/delivered">
+           ${keep}
+           <input type="hidden" name="retract" value="1">
+           <button class="undo" type="submit">Not ${handed.toLowerCase()} after all</button>
+         </form>`
+        : `<form class="cancel" method="post" action="/admin/orders/delivered">
+           ${keep}
+           <button class="done" type="submit">${handed}</button>
+         </form>
+         <form class="cancel" method="post" action="/admin/orders/cancel">
+           ${keep}
            <input name="reason" placeholder="Why? (we were closed…)" maxlength="200">
            <button type="submit">Did not take it</button>
          </form>`;
@@ -286,6 +316,7 @@ export function render({ day, orders, orphans, unfinished, totals, nonce, confli
             : unverified && o.payment_captured_at ? 'PAYMENT NOT VERIFIED — CHECK' : 'PAYMENT NOT COMPLETED'}</span>
         ${o.business ? '<span class="tag">Company</span>' : ''}
         ${cancelled ? '<span class="tag no">NOT TAKEN</span>' : ''}
+        ${fulfilled ? `<span class="tag done">${handed.toUpperCase()}</span>` : ''}
         <span class="amt">${money(o.total)}</span>
       </div>
       ${unverified ? `<div class="warn"><b>Online-Zahlung nicht bestätigt — bitte prüfen.</b>
@@ -355,6 +386,7 @@ export function render({ day, orders, orphans, unfinished, totals, nonce, confli
   };
 
   const body = `<h1>Orders</h1>
+${NOTES[note] ? `<div class="${note === 'changed' || note === 'invalid' ? 'warn' : 'hint'}">${NOTES[note]}</div>` : ''}
 <div class="sub">every order placed through the website</div>
 
 <div class="nav">
@@ -416,24 +448,41 @@ deleted automatically once the limitation period has run.
    cancellation pressed by mistake must be reversible or the safe thing to do with
    a doubtful order becomes nothing at all. */
 export async function cancel(request, env, url) {
+  return act(request, env, url, (form) => (form.get('restore') ? 'restore' : 'cancel'));
+}
+
+/* Delivered, or handed over (PO-17), and taking that back. The site cannot see a
+   delivery happen, so this is the owner's word, recorded as his and as when he said
+   it -- never as the time the food arrived. It travels to the books through
+   /api/reports/orders, so the price of a delivery area can rest on orders that
+   actually reached somebody. */
+export async function delivered(request, env, url) {
+  return act(request, env, url, (form) => (form.get('retract') ? 'retract' : 'confirm'));
+}
+
+async function act(request, env, url, actionOf) {
+  // A page of another site cannot press these buttons for the owner.
+  if (!fromOurOwnPage(request, url)) {
+    return new Response('This form can only be sent from the admin pages.', { status: 403 });
+  }
   const form = await request.formData();
   const id = String(form.get('id') || '');
   const day = String(form.get('day') || '').slice(0, 10);
-  const back = `/admin/orders${day ? `?day=${encodeURIComponent(day)}` : ''}`;
+  const revision = revisionOf(form.get('revision'));
+  const back = (note) => Response.redirect(new URL(
+    `/admin/orders?${new URLSearchParams({ ...(day ? { day } : {}), note })}`, url
+  ).toString(), 303);   // 303 so a refresh does not repeat the action
 
-  if (!id) return Response.redirect(new URL(back, url).toString(), 303);
-
-  if (form.get('restore')) {
-    await env.DB.prepare(
-      'UPDATE orders SET cancelled_at = NULL, cancelled_reason = NULL WHERE id = ?1'
-    ).bind(id).run();
-  } else {
+  if (!/^[\w-]{1,64}$/.test(id) || revision === null) return back('invalid');
+  const action = actionOf(form);
+  const done = await transition(env, {
+    id,
+    revision,
+    action,
+    source: 'owner_admin',
+    now: new Date().toISOString(),
     // Clipped, because it is free text a person types and it travels to the books.
-    const reason = String(form.get('reason') || '').trim().slice(0, 200) || null;
-    await env.DB.prepare(
-      "UPDATE orders SET cancelled_at = datetime('now'), cancelled_reason = ?2 WHERE id = ?1"
-    ).bind(id, reason).run();
-  }
-  // 303 so a refresh does not repeat the action.
-  return Response.redirect(new URL(back, url).toString(), 303);
+    reason: action === 'cancel' ? (String(form.get('reason') || '').trim().slice(0, 200) || null) : null
+  });
+  return back(done ? action : 'changed');
 }
