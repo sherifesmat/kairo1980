@@ -23,9 +23,8 @@ function site() {
   ORDERS.forEach(([id, type, placed], i) => add.run(id, `K-${i}`, type, sqliteUTC(placed)));
   add.run(EXCLUDED[0], 'K-X', 'pickup', '2026-08-14 18:10:04');
   add.run('after-the-button', 'K-N', 'delivery', '2026-11-29 18:00:00');
-  // The excluded order was cancelled through the guarded path, as the admin does it.
+  // The excluded order was cancelled the only way an order changes: through its event.
   DB._raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 1, 'cancel', 'owner_admin', 'admin', 'x')").run(EXCLUDED[0]);
-  DB._raw.prepare("UPDATE orders SET cancelled_at = '2026-08-14 19:00:00', revision = 1 WHERE id = ?").run(EXCLUDED[0]);
   return { DB };
 }
 
@@ -38,7 +37,11 @@ test('the website copy of the manifest is the file the owner approves', (t) => {
   // The approved file lives in the KBOSS repository, checked out beside this one on the
   // machine that releases; a CI run of this repository alone checks the digest below.
   const beside = new URL('../../../Repository/docs/development/po17_frozen_website_orders.json', import.meta.url);
-  if (!existsSync(beside)) return t.skip('the KBOSS repository is not checked out beside this one');
+  if (!existsSync(beside)) {
+    // At release it is mandatory: the run that approves the write must have compared them.
+    assert.notEqual(process.env.PO17_RELEASE, '1', 'PO17_RELEASE=1 needs the KBOSS repository beside this one');
+    return t.skip('the KBOSS repository is not checked out beside this one');
+  }
   const approved = JSON.parse(readFileSync(beside, 'utf8'));
   assert.deepEqual(
     ORDERS,
@@ -96,15 +99,12 @@ for (const [name, drift] of [
   ['one order has another time', (raw) => raw.prepare("UPDATE orders SET created_at = '2026-01-01 00:00:00' WHERE id = ?").run(ORDERS[1][0])],
   ['one order was cancelled', (raw) => {
     raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 1, 'cancel', 'owner_admin', 'admin', 'x')").run(ORDERS[2][0]);
-    raw.prepare("UPDATE orders SET cancelled_at = 'x', revision = 1 WHERE id = ?").run(ORDERS[2][0]);
   }],
   ['one order is already marked', (raw) => {
     raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 1, 'confirm', 'owner_admin', 'admin', 'x')").run(ORDERS[4][0]);
-    raw.prepare("UPDATE orders SET fulfilment_source = 'owner_admin', fulfilment_confirmed_at = 'x', revision = 1 WHERE id = ?").run(ORDERS[4][0]);
   }],
   ['the excluded order was put back', (raw) => {
     raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'restore', 'owner_admin', 'admin', 'x')").run(EXCLUDED[0]);
-    raw.prepare('UPDATE orders SET cancelled_at = NULL, revision = 2 WHERE id = ?').run(EXCLUDED[0]);
   }]
 ]) {
   test(`a drifted site is refused, untouched: ${name}`, async () => {
@@ -136,4 +136,68 @@ test('an order that changes between the read and the write rolls back all 30', a
   assert.equal(marked(env), 0, 'never 29');
   assert.equal(eventsOf(env), 0);
   assert.equal(env.DB._raw.prepare('SELECT count(*) AS n FROM operation_receipts').get().n, 0);
+});
+
+test('the excluded order put back inside the write rolls back all 30', async () => {
+  const env = site();
+  const batch = env.DB.batch.bind(env.DB);
+  env.DB.batch = async (statements) => {
+    // Restored in the instant after the preflight read it as cancelled.
+    env.DB._raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'restore', 'owner_admin', 'admin', 'x')").run(EXCLUDED[0]);
+    return batch(statements);
+  };
+  const found = await apply(env);
+  assert.equal(found.written, false);
+  assert.equal(marked(env), 0);
+  assert.equal(env.DB._raw.prepare('SELECT count(*) AS n FROM operation_receipts').get().n, 0);
+});
+
+test('two presses at once write it once', async () => {
+  const env = site();
+  const results = await Promise.all([apply(env), apply(env)]);
+  assert.equal(results.filter((r) => r.state === 'applied').length, 2);
+  assert.equal(eventsOf(env), 30);
+  assert.equal(env.DB._raw.prepare('SELECT count(*) AS n FROM operation_receipts').get().n, 1);
+});
+
+test('a receipt that does not check out is drift, never "already done"', async () => {
+  const env = site();
+  await apply(env);
+  // An event under the operation for an order outside the set (possible only by a hand
+  // insert, which the CHECKs otherwise allow for an ordinary confirm).
+  env.DB._raw.prepare(
+    "INSERT INTO order_events (order_id, revision, action, source, actor, operation, at) VALUES ('after-the-button', 1, 'confirm', 'owner_bulk_po17', 'admin', 'po17', 'x')"
+  ).run();
+  const found = await preflight(env);
+  assert.equal(found.state, 'drifted');
+  assert.match(found.problems.join(' '), /not exactly the 30/);
+});
+
+test('the receipt and its events can never be deleted or changed', async () => {
+  const env = site();
+  await apply(env);
+  const raw = env.DB._raw;
+  assert.throws(() => raw.prepare('DELETE FROM operation_receipts').run(), /append-only/);
+  assert.throws(() => raw.prepare("UPDATE operation_receipts SET applied = 1, expected = 1").run(), /append-only/);
+  assert.throws(() => raw.prepare("DELETE FROM order_events WHERE operation = 'po17'").run(), /append-only/);
+});
+
+test('a write that fails for another reason is reread, reported and never retried', async () => {
+  const env = site();
+  let calls = 0;
+  env.DB.batch = async () => { calls += 1; throw new Error('network went away'); };
+  const found = await apply(env);
+  assert.equal(calls, 1);
+  assert.equal(found.written, false);
+  assert.match(found.error, /did not complete.*not retried/);
+  assert.equal(found.state, 'initial');
+});
+
+test('a write that committed but whose answer was lost is reported as done, once', async () => {
+  const env = site();
+  const batch = env.DB.batch.bind(env.DB);
+  env.DB.batch = async (statements) => { await batch(statements); throw new Error('connection reset'); };
+  const found = await apply(env);
+  assert.deepEqual([found.state, found.written, found.marked], ['applied', true, 30]);
+  assert.equal(eventsOf(env), 30);
 });

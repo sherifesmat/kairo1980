@@ -8,7 +8,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../helpers/page-worker.js';
 import { workerEnv, fakePayPal } from '../helpers/env.js';
-import { transition, transitionStatements, fromOurOwnPage } from '../../worker/admin/fulfilment.js';
+import { readFileSync } from 'node:fs';
+import { transition, transitionStatement, fromOurOwnPage } from '../../worker/admin/fulfilment.js';
 
 const MENU = { koshari: { price: 1450, name: 'Koshari' } };
 const ADMIN = { ADMIN_USER: 'kitchen-login-7', ADMIN_PASSWORD: 'correct-horse-battery-staple' };
@@ -163,6 +164,11 @@ test('the local dev server is trusted only as itself', () => {
   // On production, the Host a request claims is never trusted by itself.
   const prod = new URL('https://attacker.example/admin/orders/delivered');
   assert.equal(fromOurOwnPage(req('https://attacker.example'), prod), false);
+  // Nor is a trusted page posting to somewhere else, nor one name of the site to the other.
+  assert.equal(fromOurOwnPage(req('https://kairo1980.de'), prod), false);
+  const www = new URL('https://www.kairo1980.de/admin/orders/delivered');
+  assert.equal(fromOurOwnPage(req('https://www.kairo1980.de'), www), true);
+  assert.equal(fromOurOwnPage(req('https://kairo1980.de'), www), false);
 });
 
 test('a request that names no order, or no revision, changes nothing', async (t) => {
@@ -174,35 +180,80 @@ test('a request that names no order, or no revision, changes nothing', async (t)
   assert.equal((await row(s.env, s.reference)).revision, 0);
 });
 
-test('the database refuses an order that changes without its event', async (t) => {
+test('the database refuses an order that changes except through its event', async (t) => {
   const s = await setUp(t);
   const raw = s.env.DB._raw;
+  const ev = (rev, action) => raw.prepare(
+    "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, ?, ?, 'owner_admin', 'admin', 'x')"
+  );
+  for (const sql of [
+    "UPDATE orders SET fulfilment_source = 'owner_admin', fulfilment_confirmed_at = 'x', revision = 1 WHERE id = ?",
+    "UPDATE orders SET cancelled_at = datetime('now') WHERE id = ?",
+    "UPDATE orders SET cancelled_reason = 'edited' WHERE id = ?",
+    'UPDATE orders SET revision = 5 WHERE id = ?'
+  ]) assert.throws(() => raw.prepare(sql).run(s.id), /only through its event/, sql);
+
+  // An event names the next revision and a transition that holds -- or it is not written.
+  assert.throws(() => ev().run(s.id, 2, 'confirm'), /cannot make that change/, 'a skipped revision');
+  assert.throws(() => ev().run(s.id, 1, 'retract'), /cannot make that change/, 'retracting nothing');
+  assert.throws(() => ev().run(s.id, 1, 'restore'), /cannot make that change/, 'restoring an order never cancelled');
+  assert.equal((await events(s.env, s.id)).length, 0, 'no orphan event');
+
+  // The event IS the change: written, it has been applied, exactly.
+  ev().run(s.id, 1, 'confirm');
+  const order = await row(s.env, s.reference);
+  assert.deepEqual([order.revision, order.fulfilment_source, order.fulfilment_confirmed_at], [1, 'owner_admin', 'x']);
+  // And an event already written cannot be reused to make some other change.
   assert.throws(() => raw.prepare(
-    "UPDATE orders SET fulfilment_source = 'owner_admin', fulfilment_confirmed_at = 'x', revision = 1 WHERE id = ?"
-  ).run(s.id), /changes only with its event/);
-  assert.throws(() => raw.prepare(
-    "UPDATE orders SET cancelled_at = datetime('now') WHERE id = ?"
-  ).run(s.id), /changes only with its event/);
-  // Even with its event, a half-stated or contradictory mark is refused by the CHECKs.
-  raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 1, 'confirm', 'owner_admin', 'admin', 'x')").run(s.id);
-  assert.throws(() => raw.prepare(
-    "UPDATE orders SET fulfilment_source = 'owner_admin', revision = 1 WHERE id = ?"
-  ).run(s.id), /CHECK/);
-  assert.throws(() => raw.prepare(
-    "UPDATE orders SET fulfilment_source = 'owner_admin', fulfilment_confirmed_at = 'x', cancelled_at = 'y', revision = 1 WHERE id = ?"
-  ).run(s.id), /CHECK/);
-  assert.throws(() => raw.prepare(
-    "UPDATE orders SET fulfilment_source = 'guest', fulfilment_confirmed_at = 'x', revision = 1 WHERE id = ?"
-  ).run(s.id), /CHECK/);
-  // And what was said is never rewritten.
-  assert.throws(() => raw.prepare("UPDATE order_events SET actor = 'someone'").run(), /append-only/);
+    "UPDATE orders SET fulfilment_source = 'owner_bulk_po17' WHERE id = ?").run(s.id), /only through its event/);
+
+  // Who and what are bounded: the account label, a known source, a known operation.
+  for (const sql of [
+    "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'retract', 'owner_admin', 'kitchen-login-7', 'x')",
+    "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'retract', 'guest', 'admin', 'x')",
+    "INSERT INTO order_events (order_id, revision, action, source, actor, operation, at) VALUES (?, 2, 'retract', 'owner_admin', 'admin', 'po17', 'x')",
+    "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'retract', 'owner_bulk_po17', 'admin', 'x')",
+    "INSERT INTO order_events (order_id, revision, action, source, actor, reason, at) VALUES (?, 2, 'retract', 'owner_admin', 'admin', 'why', 'x')"
+  ]) assert.throws(() => raw.prepare(sql).run(s.id), /CHECK/, sql);
+
+  // And what was said is never rewritten or removed.
+  assert.throws(() => raw.prepare("UPDATE order_events SET actor = 'admin'").run(), /append-only/);
   assert.throws(() => raw.prepare('DELETE FROM order_events').run(), /append-only/);
 });
 
-test('an event that cannot be written rolls the order back with it', async (t) => {
+test('a cancellation from before the button can still be put back', async (t) => {
   const s = await setUp(t);
-  // An unknown source fails the event's CHECK; the order's UPDATE in the same batch
-  // must not survive it.
+  // A row as migration 0005 left one: cancelled, at revision 0, with no event. Written by
+  // lifting the guard for a moment, as the migration found such rows already there.
+  const raw = s.env.DB._raw;
+  const sql = readFileSync(new URL('../../migrations/0009_an_order_was_delivered.sql', import.meta.url), 'utf8');
+  const guard = sql.slice(
+    sql.indexOf('CREATE TRIGGER IF NOT EXISTS an_order_changes_only_through_its_event'),
+    sql.indexOf('CREATE TRIGGER IF NOT EXISTS order_events_never_change')
+  );
+  raw.exec('DROP TRIGGER an_order_changes_only_through_its_event');
+  raw.prepare("UPDATE orders SET cancelled_at = '2026-08-14 19:00:00', cancelled_reason = 'closed' WHERE id = ?").run(s.id);
+  raw.exec(guard);
+  assert.equal(noteOf(await press(s, 'cancel', { revision: '0', restore: '1' })), 'restore');
+  const order = await row(s.env, s.reference);
+  assert.deepEqual([order.cancelled_at, order.cancelled_reason, order.revision], [null, null, 1]);
+});
+
+test('the retention sweep still empties an old order beside its events', async (t) => {
+  const s = await setUp(t);
+  await press(s, 'delivered', { revision: '0' });
+  s.env.DB._raw.prepare("UPDATE orders SET created_at = '2010-01-01 00:00:00' WHERE id = ?").run(s.id);
+  const { runRetention } = await import('../../worker/retention.js');
+  await runRetention(s.env);
+  const order = await row(s.env, s.reference);
+  assert.ok(order.details_purged_at, "the guest's details were not emptied");
+  assert.equal(order.customer_phone, null);
+  assert.equal(order.fulfilment_source, 'owner_admin', 'what became of the order is kept');
+  assert.equal((await events(s.env, s.id)).length, 1);
+});
+
+test('an event the database refuses leaves the order as it was', async (t) => {
+  const s = await setUp(t);
   await assert.rejects(transition(s.env, {
     id: s.id, revision: 0, action: 'confirm', source: 'guest', now: new Date().toISOString()
   }));
@@ -210,7 +261,20 @@ test('an event that cannot be written rolls the order back with it', async (t) =
   assert.equal(order.revision, 0);
   assert.equal(order.fulfilment_source, null);
   assert.equal((await events(s.env, s.id)).length, 0);
-  assert.throws(() => transitionStatements(s.env.DB, { id: s.id, revision: 0, action: 'delete' }));
+  assert.throws(() => transitionStatement(s.env.DB, { id: s.id, revision: 0, action: 'delete' }));
+});
+
+test('a confirmation and a cancellation pressed together: one wins, the other changes nothing', async (t) => {
+  const s = await setUp(t);
+  const [a, b] = await Promise.all([
+    press(s, 'delivered', { revision: '0' }),
+    press(s, 'cancel', { revision: '0', reason: 'rang' })
+  ]);
+  const notes = [noteOf(a), noteOf(b)];
+  assert.equal(notes.filter((n) => n === 'changed').length, 1, String(notes));
+  assert.ok(notes.includes('confirm') || notes.includes('cancel'));
+  assert.equal((await row(s.env, s.reference)).revision, 1);
+  assert.equal((await events(s.env, s.id)).length, 1);
 });
 
 test('the orders page offers the right button for each state', async (t) => {
@@ -244,13 +308,29 @@ test('a report day keeps its last hour when the clocks go back', async (t) => {
 test('a batch that fails part-way leaves every earlier order as it was', async (t) => {
   const s = await setUp(t);
   const now = new Date().toISOString();
-  // A valid confirmation first, then one whose event the CHECK refuses: D1 runs a batch as
-  // one transaction, so the first must not survive the second. This is what makes a
-  // one-off write over many orders all or nothing.
+  // A valid confirmation first, then one the CHECK refuses: D1 runs a batch as one
+  // transaction, so the first must not survive the second.
   await assert.rejects(s.env.DB.batch([
-    ...transitionStatements(s.env.DB, { id: s.id, revision: 0, action: 'confirm', source: 'owner_admin', now }),
-    ...transitionStatements(s.env.DB, { id: s.id, revision: 1, action: 'retract', source: 'guest', now })
+    transitionStatement(s.env.DB, { id: s.id, revision: 0, action: 'confirm', source: 'owner_admin', now }),
+    transitionStatement(s.env.DB, { id: s.id, revision: 1, action: 'retract', source: 'guest', now })
   ]));
   assert.equal((await row(s.env, s.reference)).revision, 0);
   assert.equal((await events(s.env, s.id)).length, 0);
+});
+
+test('a report day loses no hour and gains none when the clocks go forward', async (t) => {
+  const s = await setUp(t);
+  // 29 March 2026 is 23 hours long in Berlin. 22:30 UTC that night is already 00:30 on the
+  // Monday, which "midnight plus 24 hours" (23:00 UTC) used to count on the Sunday.
+  s.env.DB._raw.prepare("UPDATE orders SET created_at = '2026-03-29 22:30:00' WHERE id = ?").run(s.id);
+  const day = (d) => worker.fetch(new Request(`${SITE}/api/reports/orders?from=${d}&to=${d}`,
+    { headers: { authorization: 'Bearer tok' } }), s.env, s.c).then((r) => r.json());
+  assert.equal((await day('2026-03-29')).orders.length, 0);
+  assert.equal((await day('2026-03-30')).orders.length, 1);
+});
+
+test('the report says when the database answered, from the same statement', async (t) => {
+  const s = await setUp(t);
+  const reported = await report(s);
+  assert.match(reported.readAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 });

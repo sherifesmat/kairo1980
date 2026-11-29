@@ -1150,7 +1150,10 @@ async function ordersReport(request, env, url) {
             p.captured_at, p.payment_source,
             o.payment_check, o.claimed_payment_id,
             cp.status AS claimed_status, cp.amount AS claimed_amount,
-            cp.captured_at AS claimed_captured_at
+            cp.captured_at AS claimed_captured_at,
+            -- When the database answered, from the same statement that read the rows: the
+            -- one clock every read of this report can be ordered by (KBOSS round 48, N2).
+            strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS read_at
        FROM orders o
        LEFT JOIN payments p ON p.id = o.payment_id
        LEFT JOIN payments cp ON cp.id = o.claimed_payment_id
@@ -1160,6 +1163,7 @@ async function ordersReport(request, env, url) {
   ).bind(startsAt, endsAt, ORDERS_REPORT_CAP + 1).all();
 
   const complete = results.length <= ORDERS_REPORT_CAP;
+  const readAt = results[0]?.read_at || new Date().toISOString();
   const rows = complete ? results : results.slice(0, ORDERS_REPORT_CAP);
 
   return json({
@@ -1169,6 +1173,7 @@ async function ordersReport(request, env, url) {
     timezone: 'Europe/Berlin',
     // Why every figure below is a gross figure with no tax split out.
     vat: { charged: false, scheme: 'kleinunternehmer', basis: '§ 19 UStG' },
+    readAt,
     // False means the window held more orders than were returned, so the
     // caller must ask for a narrower one rather than treat this as all of them.
     complete,

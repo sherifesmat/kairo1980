@@ -7,24 +7,30 @@
 
    It reads before it writes, and says which of three states the orders are in:
 
-     initial  -- all 30 exist, match the manifest's type and time, are neither cancelled
-                 nor marked, and the excluded order is still cancelled. Only then is the
-                 button offered.
-     applied  -- the receipt exists. Nothing is written, ever again, even if an order has
-                 since been taken back by hand: that later word is the owner's, and wins.
-     drifted  -- anything else. Nothing is written, and every difference is listed.
+     initial  -- all 30 exist with the manifest's exact type and placing time, none is
+                 cancelled or marked, and the excluded order is still cancelled. Only then
+                 is the button offered.
+     applied  -- the receipt exists AND checks out: the expected count, the approved digest,
+                 the account, and exactly the 30 confirm events under this operation.
+                 Nothing is written, ever again -- even if an order has since been taken
+                 back by hand: that later word is the owner's, and wins.
+     drifted  -- anything else, including a receipt that does not check out. Nothing is
+                 written, and every difference is listed.
 
-   The write is ONE D1 batch, which D1 runs as one transaction: for each order the same
-   guarded event-then-change as the button (fulfilment.js), from the revision just read,
-   and last a receipt whose CHECK requires that exactly 30 events were recorded. An order
-   that changed between the read and the write records no event, the receipt's CHECK
-   fails, and the whole batch -- every one of the 30 -- is rolled back. Never 29. */
+   The write is ONE D1 batch, which D1 runs as one transaction: 30 event inserts, each
+   guarded on the revision just read and on the order's exact type and placing time, and
+   last a receipt whose CHECK requires `applied = expected`. `applied` is the number of
+   distinct manifest orders confirmed under this operation by the bulk source -- or -1 if
+   the excluded order is no longer exactly as it was read. So an order that changed between
+   the read and the write, or the excluded order put back meanwhile, fails the CHECK, and
+   the whole batch -- every one of the 30 -- is rolled back. Never 29. */
 
 import { layout, esc, newNonce, adminHeaders } from './pages.js';
-import { fromOurOwnPage, transitionStatements, ACTOR } from './fulfilment.js';
+import { fromOurOwnPage, transitionStatement, ACTOR } from './fulfilment.js';
 import { OPERATION, DIGEST, EXCLUDED, ORDERS } from './po17-manifest.js';
 
 const enc = new TextEncoder();
+const SOURCE = 'owner_bulk_po17';
 
 async function sha256Hex(text) {
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(text)));
@@ -37,22 +43,44 @@ const instant = (stored) => {
   return Date.parse(/[Zz]|[+-]\d{2}:?\d{2}$/.test(text) ? text : text.replace(' ', 'T') + 'Z');
 };
 
+const IDS = ORDERS.map(([id]) => id);
+const MARKS = IDS.map((_, i) => `?${i + 1}`).join(',');
+
+/** Whether the receipt and the events it stands for are exactly what PO-17 wrote. */
+async function receiptHolds(env, receipt) {
+  const problems = [];
+  if (receipt.expected !== ORDERS.length || receipt.applied !== ORDERS.length) problems.push('the receipt counts another number of orders');
+  if (receipt.digest !== DIGEST) problems.push('the receipt names another digest');
+  if (receipt.actor !== ACTOR) problems.push('the receipt names another account');
+  const { results } = await env.DB.prepare(
+    'SELECT order_id, action, source FROM order_events WHERE operation = ?1'
+  ).bind(OPERATION).all();
+  const confirmed = new Set(results.filter((e) => e.action === 'confirm' && e.source === SOURCE).map((e) => e.order_id));
+  if (results.length !== ORDERS.length || confirmed.size !== ORDERS.length || IDS.some((id) => !confirmed.has(id))) {
+    problems.push('the events under this operation are not exactly the 30 orders');
+  }
+  return problems;
+}
+
 /** Where the 30 orders stand now, and whether the write may run. Writes nothing. */
 export async function preflight(env) {
   const problems = [];
-  const ids = ORDERS.map(([id]) => id);
-  if (new Set(ids).size !== ids.length || ids.length !== 30) problems.push('the manifest does not hold 30 distinct orders');
-  if (await sha256Hex([...ids].sort().join('\n')) !== DIGEST) problems.push('the manifest no longer matches its approved digest');
+  if (new Set(IDS).size !== IDS.length || IDS.length !== 30) problems.push('the manifest does not hold 30 distinct orders');
+  if (await sha256Hex([...IDS].sort().join('\n')) !== DIGEST) problems.push('the manifest no longer matches its approved digest');
 
   const receipt = await env.DB.prepare('SELECT * FROM operation_receipts WHERE operation = ?1')
     .bind(OPERATION).first();
-  if (receipt) return { state: 'applied', receipt, problems, rows: [] };
+  if (receipt) {
+    const wrong = await receiptHolds(env, receipt);
+    return wrong.length
+      ? { state: 'drifted', receipt, problems: [...problems, ...wrong], rows: [] }
+      : { state: 'applied', receipt, problems, rows: [] };
+  }
 
-  const marks = ids.map((_, i) => `?${i + 1}`).join(',');
   const { results } = await env.DB.prepare(
     `SELECT id, order_type, created_at, cancelled_at, fulfilment_source, revision
-       FROM orders WHERE id IN (${marks})`
-  ).bind(...ids).all();
+       FROM orders WHERE id IN (${MARKS})`
+  ).bind(...IDS).all();
   const byId = new Map(results.map((r) => [r.id, r]));
 
   for (const [id, type, placedAt] of ORDERS) {
@@ -63,11 +91,21 @@ export async function preflight(env) {
     if (row.cancelled_at) problems.push(`${id}: has been marked as not taken`);
     if (row.fulfilment_source) problems.push(`${id}: is already marked as delivered`);
   }
+  const excluded = [];
   for (const id of EXCLUDED) {
-    const left = await env.DB.prepare('SELECT cancelled_at FROM orders WHERE id = ?1').bind(id).first();
+    const left = await env.DB.prepare('SELECT id, cancelled_at, revision FROM orders WHERE id = ?1').bind(id).first();
     if (!left?.cancelled_at) problems.push(`${id}: was left out as cancelled, and is not cancelled now`);
+    else excluded.push(left);
   }
-  return { state: problems.length ? 'drifted' : 'initial', problems, rows: results };
+  return { state: problems.length ? 'drifted' : 'initial', problems, rows: results, excluded };
+}
+
+/** The exact orders' current state, read again after a write: never a global count. */
+async function readback(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT count(*) AS n FROM orders WHERE id IN (${MARKS}) AND fulfilment_source = '${SOURCE}'`
+  ).bind(...IDS).all();
+  return results[0]?.n ?? 0;
 }
 
 /** The write. Runs only from `initial`; returns what it found and what it did. */
@@ -75,28 +113,42 @@ export async function apply(env, now = new Date().toISOString()) {
   const found = await preflight(env);
   if (found.state !== 'initial') return { ...found, written: false };
 
-  const statements = [];
-  for (const row of found.rows) {
-    statements.push(...transitionStatements(env.DB, {
-      id: row.id, revision: row.revision, action: 'confirm',
-      source: 'owner_bulk_po17', now, operation: OPERATION
-    }));
-  }
-  // Last, so it counts what the statements above actually recorded.
+  const statements = found.rows.map((row) => transitionStatement(env.DB, {
+    id: row.id, revision: row.revision, action: 'confirm', source: SOURCE, now,
+    operation: OPERATION, also: [['order_type', row.order_type], ['created_at', row.created_at]]
+  }));
+  // The excluded order, exactly as read: still cancelled, at the same revision.
+  const stillExcluded = found.excluded
+    .map((_, i) => `EXISTS (SELECT 1 FROM orders WHERE id = ?${4 + IDS.length + 2 * i}
+                              AND revision = ?${5 + IDS.length + 2 * i} AND cancelled_at IS NOT NULL)`)
+    .join(' AND ') || '1';
   statements.push(env.DB.prepare(
     `INSERT INTO operation_receipts (operation, expected, applied, digest, actor, at)
-     SELECT ?1, ?2, (SELECT count(*) FROM order_events WHERE operation = ?1), ?3, ?4, ?5`
-  ).bind(OPERATION, ORDERS.length, DIGEST, ACTOR, now));
+     SELECT ?1, ${ORDERS.length},
+            CASE WHEN ${stillExcluded}
+                 THEN (SELECT count(DISTINCT order_id) FROM order_events
+                        WHERE operation = ?1 AND action = 'confirm' AND source = '${SOURCE}'
+                          AND order_id IN (${IDS.map((_, i) => `?${4 + i}`).join(',')}))
+                 ELSE -1 END,
+            ?2, '${ACTOR}', ?3`
+  ).bind(OPERATION, DIGEST, now, ...IDS, ...found.excluded.flatMap((e) => [e.id, e.revision])));
 
   try {
     await env.DB.batch(statements);
   } catch (error) {
-    return { ...(await preflight(env)), written: false, error: 'An order changed while this ran. Nothing was written.' };
+    // Never guessed, and never retried: what the database holds now says what happened.
+    const after = await preflight(env);
+    if (after.state === 'applied') return { ...after, written: true, marked: await readback(env) };
+    const conflict = /applied = expected|cannot make that change/.test(String(error?.message || error));
+    return {
+      ...after,
+      written: false,
+      error: conflict
+        ? 'An order changed while this ran. Nothing was written.'
+        : 'The write did not complete, and nothing of it is on the site. It was not retried.'
+    };
   }
-  const after = await env.DB.prepare(
-    `SELECT count(*) AS n FROM orders WHERE fulfilment_source = 'owner_bulk_po17'`
-  ).first();
-  return { ...(await preflight(env)), written: true, marked: after.n };
+  return { ...(await preflight(env)), written: true, marked: await readback(env) };
 }
 
 export async function page(request, env) {
@@ -111,7 +163,7 @@ export async function save(request, env, url) {
   // The owner confirms the digest he approved, not merely a button.
   if (String(form.get('digest') || '') !== DIGEST) return render(await preflight(env), 'The digest did not match. Nothing was written.');
   const result = await apply(env);
-  return render(result, result.error || (result.written ? `Done: ${result.marked} orders marked as delivered.` : null));
+  return render(result, result.error || (result.written ? `Done: ${result.marked} of the 30 orders are marked as delivered.` : null));
 }
 
 function render(found, message = null) {
