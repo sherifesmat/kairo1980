@@ -184,7 +184,7 @@ test('the database refuses an order that changes except through its event', asyn
   const s = await setUp(t);
   const raw = s.env.DB._raw;
   const ev = (rev, action) => raw.prepare(
-    "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, ?, ?, 'owner_admin', 'admin', 'x')"
+    "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, ?, ?, 'owner_admin', 'admin', '2026-08-14T18:30:00.000Z')"
   );
   for (const sql of [
     "UPDATE orders SET fulfilment_source = 'owner_admin', fulfilment_confirmed_at = 'x', revision = 1 WHERE id = ?",
@@ -202,18 +202,18 @@ test('the database refuses an order that changes except through its event', asyn
   // The event IS the change: written, it has been applied, exactly.
   ev().run(s.id, 1, 'confirm');
   const order = await row(s.env, s.reference);
-  assert.deepEqual([order.revision, order.fulfilment_source, order.fulfilment_confirmed_at], [1, 'owner_admin', 'x']);
+  assert.deepEqual([order.revision, order.fulfilment_source, order.fulfilment_confirmed_at], [1, 'owner_admin', '2026-08-14T18:30:00.000Z']);
   // And an event already written cannot be reused to make some other change.
   assert.throws(() => raw.prepare(
     "UPDATE orders SET fulfilment_source = 'owner_bulk_po17' WHERE id = ?").run(s.id), /only through its event/);
 
   // Who and what are bounded: the account label, a known source, a known operation.
   for (const sql of [
-    "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'retract', 'owner_admin', 'kitchen-login-7', 'x')",
-    "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'retract', 'guest', 'admin', 'x')",
-    "INSERT INTO order_events (order_id, revision, action, source, actor, operation, at) VALUES (?, 2, 'retract', 'owner_admin', 'admin', 'po17', 'x')",
-    "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'retract', 'owner_bulk_po17', 'admin', 'x')",
-    "INSERT INTO order_events (order_id, revision, action, source, actor, reason, at) VALUES (?, 2, 'retract', 'owner_admin', 'admin', 'why', 'x')"
+    "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'retract', 'owner_admin', 'kitchen-login-7', '2026-08-14T18:30:00.000Z')",
+    "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'retract', 'guest', 'admin', '2026-08-14T18:30:00.000Z')",
+    "INSERT INTO order_events (order_id, revision, action, source, actor, operation, at) VALUES (?, 2, 'retract', 'owner_admin', 'admin', 'po17', '2026-08-14T18:30:00.000Z')",
+    "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'retract', 'owner_bulk_po17', 'admin', '2026-08-14T18:30:00.000Z')",
+    "INSERT INTO order_events (order_id, revision, action, source, actor, reason, at) VALUES (?, 2, 'retract', 'owner_admin', 'admin', 'why', '2026-08-14T18:30:00.000Z')"
   ]) assert.throws(() => raw.prepare(sql).run(s.id), /CHECK/, sql);
 
   // And what was said is never rewritten or removed.
@@ -333,4 +333,90 @@ test('the report says when the database answered, from the same statement', asyn
   const s = await setUp(t);
   const reported = await report(s);
   assert.match(reported.readAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+});
+
+/* ---- KBOSS R48 (4) O1/O4: the database's clock, whole revisions, the reason erased ---- */
+
+test("an event's time is the database's own instant, never the Worker's", async (t) => {
+  const s = await setUp(t);
+  // A Worker clock an hour fast must not move the event: the time is not the Worker's.
+  const realNow = Date.now;
+  Date.now = () => realNow() + 3600_000;
+  try {
+    assert.equal(noteOf(await press(s, 'delivered', { revision: '0' })), 'confirm');
+  } finally {
+    Date.now = realNow;
+  }
+  const [event] = await events(s.env, s.id);
+  const order = await row(s.env, s.reference);
+  assert.match(event.at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  assert.equal(order.fulfilment_confirmed_at, event.at);
+  const reported = await report(s);
+  assert.ok(Date.parse(event.at) <= Date.parse(reported.readAt),
+    'the event postdates the read that saw it');
+  assert.ok(Math.abs(Date.parse(event.at) - realNow()) < 60_000, 'not the database clock');
+});
+
+test('an event time that is not a real UTC instant is refused', async (t) => {
+  const s = await setUp(t);
+  const raw = s.env.DB._raw;
+  for (const at of ['x', '2026-02-30T12:00:00.000Z', '2026-08-14 18:30:00', '2026-08-14T18:30:00Z',
+    '2026-08-14T18:30:00.000+02:00']) {
+    assert.throws(() => raw.prepare(
+      "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 1, 'confirm', 'owner_admin', 'admin', ?)"
+    ).run(s.id, at), /CHECK/, at);
+  }
+  assert.equal((await events(s.env, s.id)).length, 0);
+});
+
+test('a revision that is not a whole number is refused', async (t) => {
+  const s = await setUp(t);
+  const raw = s.env.DB._raw;
+  // '1' is stored as the integer 1 by the column's affinity; these stay what they are.
+  for (const revision of [1.5, 'one', '1x']) {
+    assert.throws(() => raw.prepare(
+      "INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, ?, 'confirm', 'owner_admin', 'admin', '2026-08-14T18:30:00.000Z')"
+    ).run(s.id, revision), /CHECK|cannot make that change/, String(revision));
+  }
+  assert.equal((await events(s.env, s.id)).length, 0);
+  assert.throws(() => raw.prepare(
+    "INSERT INTO orders (id, reference, order_type, pay_method, lines, subtotal, total, created_at, revision) VALUES ('r-text', 'K-T', 'pickup', 'onsite', '[]', 1, 1, datetime('now'), 0.5)"
+  ).run(), /CHECK/);
+});
+
+test("a cancellation's reason goes with the guest's details, on the order and its event", async (t) => {
+  const s = await setUp(t);
+  assert.equal(noteOf(await press(s, 'cancel', { revision: '0', reason: 'Frau Muster rief an' })), 'cancel');
+  const raw = s.env.DB._raw;
+  // Before the sweep, nobody may empty or edit it.
+  assert.throws(() => raw.prepare('UPDATE order_events SET reason = NULL').run(), /append-only/);
+  assert.throws(() => raw.prepare('UPDATE orders SET cancelled_reason = NULL WHERE id = ?').run(s.id), /only through its event/);
+
+  raw.prepare("UPDATE orders SET created_at = '2010-01-01 00:00:00' WHERE id = ?").run(s.id);
+  const before = (await events(s.env, s.id))[0];
+  assert.equal(before.reason, 'Frau Muster rief an');
+  const { runRetention } = await import('../../worker/retention.js');
+  await runRetention(s.env);
+  const order = await row(s.env, s.reference);
+  const [after] = await events(s.env, s.id);
+  assert.equal(order.cancelled_reason, null, 'the reason outlived the guest on the order');
+  assert.equal(after.reason, null, 'the reason outlived the guest on its event');
+  assert.ok(order.cancelled_at, 'what became of the order is kept');
+  assert.deepEqual({ ...after, reason: before.reason }, { ...before }, 'only the words were emptied');
+  // Even after the sweep, an event changes in no other way, and is never removed.
+  assert.throws(() => raw.prepare("UPDATE order_events SET at = '2026-01-01T00:00:00.000Z'").run(), /append-only/);
+  assert.throws(() => raw.prepare("UPDATE orders SET cancelled_reason = 'new words' WHERE id = ?").run(s.id), /only through its event/);
+  assert.throws(() => raw.prepare('DELETE FROM order_events').run(), /append-only/);
+  // And a second run changes nothing.
+  await runRetention(s.env);
+  assert.deepEqual((await events(s.env, s.id))[0], after);
+});
+
+test('a report of no orders still answers on the database clock', async (t) => {
+  const s = await setUp(t);
+  const empty = await worker.fetch(new Request(`${SITE}/api/reports/orders?from=2001-01-01&to=2001-01-02`,
+    { headers: { authorization: 'Bearer tok' } }), s.env, s.c).then((r) => r.json());
+  assert.equal(empty.orders.length, 0);
+  assert.match(empty.readAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  assert.ok(Math.abs(Date.parse(empty.readAt) - Date.now()) < 60_000);
 });

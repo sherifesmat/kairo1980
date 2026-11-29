@@ -96,6 +96,20 @@ export async function scrubExpiredIdentities(env) {
         AND details_purged_at IS NULL`
   ).run();
 
+  /* A cancellation's reason is the owner's free text, and may name the guest: it goes
+     with the guest's details -- on every order whose details are gone, including those
+     swept before this rule existed -- and on the order's events too. The event row stays -- what
+     happened and when is the record; only the words are emptied (migration 0009). */
+  await env.DB.prepare(
+    `UPDATE orders SET cancelled_reason = NULL
+      WHERE details_purged_at IS NOT NULL AND cancelled_reason IS NOT NULL`
+  ).run();
+  await env.DB.prepare(
+    `UPDATE order_events SET reason = NULL
+      WHERE reason IS NOT NULL
+        AND order_id IN (SELECT id FROM orders WHERE details_purged_at IS NOT NULL)`
+  ).run();
+
   return {
     payments: payments.meta?.changes || 0,
     events: events.meta?.changes || 0,

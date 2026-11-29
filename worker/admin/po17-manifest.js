@@ -9,6 +9,11 @@
 export const OPERATION = 'po17';
 export const DIGEST = 'fc0ad18a4cf366a81179f381aab0a3c9c3c99ff17583f5695ba092baa6af046e';
 export const EXCLUDED = ['fd6ecd9b-c128-48f6-9844-b7f6f42f79a7'];
+/* The excluded order as the books hold it: [id, type, when it was placed]. Checked
+   exactly, before and inside the write (KBOSS R48 (4) O6). */
+export const EXCLUDED_ORDERS = [
+  ['fd6ecd9b-c128-48f6-9844-b7f6f42f79a7', 'pickup', '2026-08-14T18:10:04+00:00']
+];
 
 export const ORDERS = [
   ['a0f8c082-139c-43b1-916c-3b76c4b02afd', 'delivery', '2026-08-07T16:51:39+00:00'],

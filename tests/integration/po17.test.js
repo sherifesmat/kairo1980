@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { freshDatabase } from '../helpers/d1.js';
 import { preflight, apply } from '../../worker/admin/po17.js';
-import { OPERATION, DIGEST, EXCLUDED, ORDERS } from '../../worker/admin/po17-manifest.js';
+import { OPERATION, DIGEST, EXCLUDED, EXCLUDED_ORDERS, ORDERS } from '../../worker/admin/po17-manifest.js';
 import { transition } from '../../worker/admin/fulfilment.js';
 
 const sqliteUTC = (iso) => new Date(iso).toISOString().slice(0, 19).replace('T', ' ');
@@ -24,7 +24,7 @@ function site() {
   add.run(EXCLUDED[0], 'K-X', 'pickup', '2026-08-14 18:10:04');
   add.run('after-the-button', 'K-N', 'delivery', '2026-11-29 18:00:00');
   // The excluded order was cancelled the only way an order changes: through its event.
-  DB._raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 1, 'cancel', 'owner_admin', 'admin', 'x')").run(EXCLUDED[0]);
+  DB._raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 1, 'cancel', 'owner_admin', 'admin', '2026-08-14T18:30:00.000Z')").run(EXCLUDED[0]);
   return { DB };
 }
 
@@ -49,6 +49,12 @@ test('the website copy of the manifest is the file the owner approves', (t) => {
     'the site would mark a different set than the one approved'
   );
   assert.deepEqual(EXCLUDED, approved.excluded_order_ids);
+  assert.deepEqual(
+    EXCLUDED_ORDERS,
+    approved.excluded_orders.map((o) => [o.website_order_id, o.type, o.placed_at]),
+    'the excluded order is checked against another type or time than the one approved'
+  );
+  assert.deepEqual(EXCLUDED_ORDERS.map(([id]) => id), EXCLUDED);
   const ids = ORDERS.map(([id]) => id).sort();
   assert.equal(createHash('sha256').update(ids.join('\n')).digest('hex'), DIGEST);
   assert.equal(DIGEST, approved.digest_sha256_of_sorted_ids_newline_joined);
@@ -98,13 +104,13 @@ for (const [name, drift] of [
   ['one order has another type', (raw) => raw.prepare("UPDATE orders SET order_type = 'pickup' WHERE id = ?").run(ORDERS[0][0])],
   ['one order has another time', (raw) => raw.prepare("UPDATE orders SET created_at = '2026-01-01 00:00:00' WHERE id = ?").run(ORDERS[1][0])],
   ['one order was cancelled', (raw) => {
-    raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 1, 'cancel', 'owner_admin', 'admin', 'x')").run(ORDERS[2][0]);
+    raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 1, 'cancel', 'owner_admin', 'admin', '2026-08-14T18:30:00.000Z')").run(ORDERS[2][0]);
   }],
   ['one order is already marked', (raw) => {
-    raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 1, 'confirm', 'owner_admin', 'admin', 'x')").run(ORDERS[4][0]);
+    raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 1, 'confirm', 'owner_admin', 'admin', '2026-08-14T18:30:00.000Z')").run(ORDERS[4][0]);
   }],
   ['the excluded order was put back', (raw) => {
-    raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'restore', 'owner_admin', 'admin', 'x')").run(EXCLUDED[0]);
+    raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'restore', 'owner_admin', 'admin', '2026-08-14T18:30:00.000Z')").run(EXCLUDED[0]);
   }]
 ]) {
   test(`a drifted site is refused, untouched: ${name}`, async () => {
@@ -143,7 +149,7 @@ test('the excluded order put back inside the write rolls back all 30', async () 
   const batch = env.DB.batch.bind(env.DB);
   env.DB.batch = async (statements) => {
     // Restored in the instant after the preflight read it as cancelled.
-    env.DB._raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'restore', 'owner_admin', 'admin', 'x')").run(EXCLUDED[0]);
+    env.DB._raw.prepare("INSERT INTO order_events (order_id, revision, action, source, actor, at) VALUES (?, 2, 'restore', 'owner_admin', 'admin', '2026-08-14T18:30:00.000Z')").run(EXCLUDED[0]);
     return batch(statements);
   };
   const found = await apply(env);
@@ -166,7 +172,7 @@ test('a receipt that does not check out is drift, never "already done"', async (
   // An event under the operation for an order outside the set (possible only by a hand
   // insert, which the CHECKs otherwise allow for an ordinary confirm).
   env.DB._raw.prepare(
-    "INSERT INTO order_events (order_id, revision, action, source, actor, operation, at) VALUES ('after-the-button', 1, 'confirm', 'owner_bulk_po17', 'admin', 'po17', 'x')"
+    "INSERT INTO order_events (order_id, revision, action, source, actor, operation, at) VALUES ('after-the-button', 1, 'confirm', 'owner_bulk_po17', 'admin', 'po17', '2026-08-14T18:30:00.000Z')"
   ).run();
   const found = await preflight(env);
   assert.equal(found.state, 'drifted');
@@ -200,4 +206,96 @@ test('a write that committed but whose answer was lost is reported as done, once
   const found = await apply(env);
   assert.deepEqual([found.state, found.written, found.marked], ['applied', true, 30]);
   assert.equal(eventsOf(env), 30);
+});
+
+/* ---- KBOSS R48 (4) O6: the excluded order exactly, exactly 30 events, unknown is unknown ---- */
+
+const receipts = (env) => env.DB._raw.prepare('SELECT count(*) AS n FROM operation_receipts').get().n;
+const ORPHAN = "INSERT INTO order_events (order_id, revision, action, source, actor, operation, at) VALUES ('after-the-button', 1, 'confirm', 'owner_bulk_po17', 'admin', 'po17', '2026-11-29T18:30:00.000Z')";
+
+test('the excluded order must still be the cancelled pickup the books hold', async () => {
+  for (const [what, change, expected] of [
+    ['type', "UPDATE orders SET order_type = 'delivery' WHERE id = ?", /excluded order is delivery/],
+    ['time', "UPDATE orders SET created_at = '2026-08-14 18:10:05' WHERE id = ?", /excluded order was placed at another time/]
+  ]) {
+    const env = site();
+    env.DB._raw.prepare(change).run(EXCLUDED_ORDERS[0][0]);
+    const found = await apply(env);
+    assert.equal(found.state, 'drifted', what);
+    assert.match(found.problems.join(' '), expected, what);
+    assert.deepEqual([marked(env), eventsOf(env), receipts(env)], [0, 0, 0], what);
+  }
+});
+
+test('the excluded order changed inside the write rolls back all 30', async () => {
+  const env = site();
+  const batch = env.DB.batch.bind(env.DB);
+  env.DB.batch = async (statements) => {
+    env.DB._raw.prepare("UPDATE orders SET order_type = 'delivery' WHERE id = ?").run(EXCLUDED_ORDERS[0][0]);
+    return batch(statements);
+  };
+  const found = await apply(env);
+  assert.equal(found.written, false);
+  assert.deepEqual([marked(env), eventsOf(env), receipts(env)], [0, 0, 0]);
+});
+
+test('an event of the operation with no receipt stops it before anything is written', async () => {
+  const env = site();
+  env.DB._raw.prepare(ORPHAN).run();
+  const found = await apply(env);
+  assert.equal(found.state, 'drifted');
+  assert.match(found.problems.join(' '), /without its receipt/);
+  assert.deepEqual([marked(env), receipts(env)], [1, 0]);
+});
+
+test('an extra event of the operation written inside the write rolls back all 30', async () => {
+  const env = site();
+  const batch = env.DB.batch.bind(env.DB);
+  env.DB.batch = async (statements) => {
+    env.DB._raw.prepare(ORPHAN).run();
+    return batch(statements);
+  };
+  const found = await apply(env);
+  assert.notEqual(found.written, true);
+  assert.equal(receipts(env), 0, 'a receipt was written beside an orphan event');
+  assert.equal(env.DB._raw.prepare(
+    "SELECT count(*) AS n FROM orders WHERE fulfilment_source = 'owner_bulk_po17' AND id != 'after-the-button'").get().n, 0);
+  // Something of the operation is on the site and no receipt says what: unknown, never
+  // "nothing was written", and the button is not offered.
+  assert.equal(found.state, 'unknown');
+  assert.match(found.error, /not known.*Do not press again/);
+});
+
+test('a failed write whose reread also fails is unknown, and offers no button', async () => {
+  const env = site();
+  const prepare = env.DB.prepare.bind(env.DB);
+  env.DB.batch = async () => {
+    env.DB.prepare = () => { throw new Error('D1 unavailable'); };
+    throw new Error('network went away');
+  };
+  const found = await apply(env);
+  env.DB.prepare = prepare;
+  assert.deepEqual([found.state, found.written], ['unknown', null]);
+  assert.match(found.error, /not known/);
+  assert.deepEqual([marked(env), receipts(env)], [0, 0]);
+});
+
+test('a committed write whose readback does not check out is unknown, never done', async () => {
+  const env = site();
+  const batch = env.DB.batch.bind(env.DB);
+  env.DB.batch = async (statements) => {
+    const out = await batch(statements);
+    // After the commit, before the readback: an order outside the set is put under it.
+    env.DB._raw.prepare(ORPHAN).run();
+    return out;
+  };
+  const found = await apply(env);
+  assert.deepEqual([found.state, found.written], ['unknown', null]);
+});
+
+test('the receipt is stamped by the database clock', async () => {
+  const env = site();
+  await apply(env);
+  const { at } = env.DB._raw.prepare('SELECT at FROM operation_receipts').get();
+  assert.match(at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 });

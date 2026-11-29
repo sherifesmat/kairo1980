@@ -1163,7 +1163,9 @@ async function ordersReport(request, env, url) {
   ).bind(startsAt, endsAt, ORDERS_REPORT_CAP + 1).all();
 
   const complete = results.length <= ORDERS_REPORT_CAP;
-  const readAt = results[0]?.read_at || new Date().toISOString();
+  // An empty window still answers on the database's clock, never the Worker's.
+  const readAt = results[0]?.read_at
+    || (await env.DB.prepare("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS t").first()).t;
   const rows = complete ? results : results.slice(0, ORDERS_REPORT_CAP);
 
   return json({

@@ -26,8 +26,8 @@
    the whole batch -- every one of the 30 -- is rolled back. Never 29. */
 
 import { layout, esc, newNonce, adminHeaders } from './pages.js';
-import { fromOurOwnPage, transitionStatement, ACTOR } from './fulfilment.js';
-import { OPERATION, DIGEST, EXCLUDED, ORDERS } from './po17-manifest.js';
+import { fromOurOwnPage, transitionStatement, ACTOR, DB_NOW } from './fulfilment.js';
+import { OPERATION, DIGEST, EXCLUDED_ORDERS, ORDERS } from './po17-manifest.js';
 
 const enc = new TextEncoder();
 const SOURCE = 'owner_bulk_po17';
@@ -91,13 +91,27 @@ export async function preflight(env) {
     if (row.cancelled_at) problems.push(`${id}: has been marked as not taken`);
     if (row.fulfilment_source) problems.push(`${id}: is already marked as delivered`);
   }
+  // Events under this operation with no receipt: something wrote part of it. Never added to.
+  if (await operationEvents(env)) problems.push('events of this operation exist without its receipt');
   const excluded = [];
-  for (const id of EXCLUDED) {
-    const left = await env.DB.prepare('SELECT id, cancelled_at, revision FROM orders WHERE id = ?1').bind(id).first();
-    if (!left?.cancelled_at) problems.push(`${id}: was left out as cancelled, and is not cancelled now`);
+  for (const [id, type, placedAt] of EXCLUDED_ORDERS) {
+    const left = await env.DB.prepare(
+      'SELECT id, order_type, created_at, cancelled_at, revision FROM orders WHERE id = ?1'
+    ).bind(id).first();
+    if (!left) { problems.push(`${id}: the excluded order is not on the site`); continue; }
+    if (left.order_type !== type) problems.push(`${id}: the excluded order is ${left.order_type}, the manifest says ${type}`);
+    if (instant(left.created_at) !== Date.parse(placedAt)) problems.push(`${id}: the excluded order was placed at another time than the manifest says`);
+    if (!left.cancelled_at) problems.push(`${id}: was left out as cancelled, and is not cancelled now`);
     else excluded.push(left);
   }
   return { state: problems.length ? 'drifted' : 'initial', problems, rows: results, excluded };
+}
+
+/** How many events name this operation, receipt or not. */
+async function operationEvents(env) {
+  const row = await env.DB.prepare('SELECT count(*) AS n FROM order_events WHERE operation = ?1')
+    .bind(OPERATION).first();
+  return row?.n ?? 0;
 }
 
 /** The exact orders' current state, read again after a write: never a global count. */
@@ -108,47 +122,81 @@ async function readback(env) {
   return results[0]?.n ?? 0;
 }
 
+/* What the page may say after a write. Each needs its own evidence (KBOSS R48 (4) O6):
+
+     written     -- the receipt exists and checks out (`applied`).
+     not written -- read again: no receipt, and not one event of the operation.
+     unknown     -- anything else, including a read that failed. The button is not offered;
+                    the owner is told to stop, never to press again.
+
+   Every read goes to the primary database: the Worker uses `env.DB` without a read-replica
+   session, so what it reads is what was committed. */
+const UNKNOWN = 'Whether the write happened is not known. Do not press again: nothing will be '
+  + 'written from this page until what the database holds has been checked.';
+
+async function outcome(env, conflict) {
+  let after;
+  try {
+    after = await preflight(env);
+    if (after.state === 'applied') return { ...after, written: true, marked: await readback(env) };
+    if (!after.receipt && (await operationEvents(env)) === 0) {
+      return {
+        ...after,
+        written: false,
+        error: conflict
+          ? 'An order changed while this ran. Nothing was written.'
+          : 'The write did not complete, and nothing of it is on the site. It was not retried.'
+      };
+    }
+  } catch {
+    after = { problems: ['the database could not be read after the write'], rows: [] };
+  }
+  return { ...after, state: 'unknown', written: null, error: UNKNOWN };
+}
+
 /** The write. Runs only from `initial`; returns what it found and what it did. */
-export async function apply(env, now = new Date().toISOString()) {
+export async function apply(env) {
   const found = await preflight(env);
   if (found.state !== 'initial') return { ...found, written: false };
 
   const statements = found.rows.map((row) => transitionStatement(env.DB, {
-    id: row.id, revision: row.revision, action: 'confirm', source: SOURCE, now,
+    id: row.id, revision: row.revision, action: 'confirm', source: SOURCE,
     operation: OPERATION, also: [['order_type', row.order_type], ['created_at', row.created_at]]
   }));
-  // The excluded order, exactly as read: still cancelled, at the same revision.
+  // The excluded order exactly as read: still cancelled, at the same revision, with the
+  // same type and placing time.
+  const base = 2 + IDS.length;
   const stillExcluded = found.excluded
-    .map((_, i) => `EXISTS (SELECT 1 FROM orders WHERE id = ?${4 + IDS.length + 2 * i}
-                              AND revision = ?${5 + IDS.length + 2 * i} AND cancelled_at IS NOT NULL)`)
-    .join(' AND ') || '1';
+    .map((_, i) => `EXISTS (SELECT 1 FROM orders WHERE id = ?${base + 4 * i + 1}
+                              AND revision = ?${base + 4 * i + 2} AND order_type = ?${base + 4 * i + 3}
+                              AND created_at = ?${base + 4 * i + 4} AND cancelled_at IS NOT NULL)`)
+    .join(' AND ') || '0';
+  // Exactly the 30 manifest orders confirmed by the bulk source, and not one other event
+  // under this operation -- counted inside the same transaction, so an orphan event can
+  // never be found only after the commit.
+  const ids = IDS.map((_, i) => `?${3 + i}`).join(',');
   statements.push(env.DB.prepare(
     `INSERT INTO operation_receipts (operation, expected, applied, digest, actor, at)
      SELECT ?1, ${ORDERS.length},
             CASE WHEN ${stillExcluded}
+                  AND (SELECT count(*) FROM order_events WHERE operation = ?1) = ${ORDERS.length}
                  THEN (SELECT count(DISTINCT order_id) FROM order_events
                         WHERE operation = ?1 AND action = 'confirm' AND source = '${SOURCE}'
-                          AND order_id IN (${IDS.map((_, i) => `?${4 + i}`).join(',')}))
+                          AND order_id IN (${ids}))
                  ELSE -1 END,
-            ?2, '${ACTOR}', ?3`
-  ).bind(OPERATION, DIGEST, now, ...IDS, ...found.excluded.flatMap((e) => [e.id, e.revision])));
+            ?2, '${ACTOR}', ${DB_NOW}`
+  ).bind(OPERATION, DIGEST, ...IDS,
+    ...found.excluded.flatMap((e) => [e.id, e.revision, e.order_type, e.created_at])));
 
   try {
     await env.DB.batch(statements);
   } catch (error) {
     // Never guessed, and never retried: what the database holds now says what happened.
-    const after = await preflight(env);
-    if (after.state === 'applied') return { ...after, written: true, marked: await readback(env) };
-    const conflict = /applied = expected|cannot make that change/.test(String(error?.message || error));
-    return {
-      ...after,
-      written: false,
-      error: conflict
-        ? 'An order changed while this ran. Nothing was written.'
-        : 'The write did not complete, and nothing of it is on the site. It was not retried.'
-    };
+    return outcome(env, /applied = expected|cannot make that change/.test(String(error?.message || error)));
   }
-  return { ...(await preflight(env)), written: true, marked: await readback(env) };
+  const done = await outcome(env, false);
+  // The batch committed, so "nothing was written" can never be the answer here.
+  return done.written === true ? done : { ...done, state: 'unknown', written: null, error: UNKNOWN };
 }
 
 export async function page(request, env) {
@@ -171,7 +219,8 @@ function render(found, message = null) {
   const state = {
     initial: 'Ready. All 30 orders are as the manifest says.',
     applied: `Already done${found.receipt ? ` on ${esc(found.receipt.at)}` : ''}. Nothing more will be written.`,
-    drifted: 'Not ready. Nothing will be written until every line below is resolved.'
+    drifted: 'Not ready. Nothing will be written until every line below is resolved.',
+    unknown: 'Stopped. Nothing will be written from this page until the database has been checked.'
   }[found.state];
   const body = `<h1>PO-17: orders before the Delivered button</h1>
 ${message ? `<div class="hint"><b>${esc(message)}</b></div>` : ''}

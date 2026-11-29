@@ -480,7 +480,6 @@ async function act(request, env, url, actionOf) {
     revision,
     action,
     source: 'owner_admin',
-    now: new Date().toISOString(),
     // Clipped, because it is free text a person types and it travels to the books.
     reason: action === 'cancel' ? (String(form.get('reason') || '').trim().slice(0, 200) || null) : null
   });

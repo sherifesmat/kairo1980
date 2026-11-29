@@ -45,30 +45,43 @@ const NEEDS = {
   restore: 'cancelled_at IS NOT NULL AND fulfilment_source IS NULL'
 };
 
+/** The database's own clock as an exact UTC instant: the one every event and receipt is
+ *  written with, and the one the books' report says it answered at. */
+export const DB_NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+
 /** The one statement of one transition. `also` adds conditions on the order as it stands
- *  (PO-17 asks for its exact type and placing time), each with its own bound value. */
+ *  (PO-17 asks for its exact type and placing time), each with its own bound value. The
+ *  event's time is the database's, never the Worker's (KBOSS R48 (4) O1/O4). */
 export function transitionStatement(db, {
-  id, revision, action, source, now, reason = null, operation = null, also = []
+  id, revision, action, source, reason = null, operation = null, also = []
 }) {
   const needs = NEEDS[action];
   if (!needs) throw new Error(`unknown order action: ${action}`);
   const extra = also.map(([column], i) => {
     if (!/^[a-z_]+$/.test(column)) throw new Error(`not a column: ${column}`);
-    return ` AND ${column} = ?${8 + i}`;
+    return ` AND ${column} = ?${7 + i}`;
   }).join('');
   return db.prepare(
     `INSERT INTO order_events (order_id, revision, action, source, actor, operation, reason, at)
-     SELECT id, revision + 1, ?3, ?4, '${ACTOR}', ?5, ?6, ?7
+     SELECT id, revision + 1, ?3, ?4, '${ACTOR}', ?5, ?6, ${DB_NOW}
        FROM orders
-      WHERE id = ?1 AND revision = ?2 AND ${needs}${extra}`
-  ).bind(id, revision, action, source, operation, action === 'cancel' ? reason : null, now,
+      WHERE id = ?1 AND revision = ?2 AND ${needs}${extra}
+     RETURNING id`
+  ).bind(id, revision, action, source, operation, action === 'cancel' ? reason : null,
     ...also.map(([, value]) => value));
 }
 
-/** One owner action on one order. Returns whether it happened. */
+/** One owner action on one order. Returns whether it happened.
+ *
+ *  Judged by the event row the INSERT returns, never by `meta.changes`: D1 counts the
+ *  order row the trigger changed as well (2 for one press, measured on workerd), where
+ *  node's SQLite counts only the INSERT's own row -- so a count would have said "changed
+ *  meanwhile" on the real site for every press that worked. Exactly one returned row is
+ *  exactly "the event was written", and with it the change (KBOSS R48 (4) O3,
+ *  tests/workerd). */
 export async function transition(env, request) {
-  const result = await transitionStatement(env.DB, request).run();
-  return (result?.meta?.changes || 0) === 1;
+  const { results } = await transitionStatement(env.DB, request).all();
+  return (results?.length || 0) === 1;
 }
 
 /** A revision as the form sent it: a whole number, or nothing at all. */

@@ -21,9 +21,18 @@
 -- no longer current and is written nowhere.
 --
 -- Orders are never deleted (the retention sweep only empties the guest's details), so the
--- events of an order are kept for as long as the order is.
+-- events of an order are kept for as long as the order is. A cancellation's reason is the
+-- owner's free text and may name the guest, so it goes with the guest's details: the sweep
+-- empties it on the order and on its event, and that is the one change either may undergo
+-- outside an event (`a_reason_goes_with_the_guests_details`).
+--
+-- Every instant written here is the database's own clock, as an exact UTC instant
+-- (`strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`) -- the same clock the books' report says it
+-- answered at, so an event can never seem to postdate the read that saw it.
 
-ALTER TABLE orders ADD COLUMN revision INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0);
+-- A whole number in fact, not by column affinity alone: '1' or 1.5 is refused.
+ALTER TABLE orders ADD COLUMN revision INTEGER NOT NULL DEFAULT 0
+  CHECK (typeof(revision) = 'integer' AND revision >= 0);
 ALTER TABLE orders ADD COLUMN fulfilment_confirmed_at TEXT;
 ALTER TABLE orders ADD COLUMN fulfilment_source TEXT
   CHECK (fulfilment_source IS NULL OR fulfilment_source IN ('owner_admin', 'owner_bulk_po17'))
@@ -36,7 +45,7 @@ ALTER TABLE orders ADD COLUMN fulfilment_source TEXT
 CREATE TABLE IF NOT EXISTS order_events (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   order_id   TEXT    NOT NULL REFERENCES orders (id),
-  revision   INTEGER NOT NULL CHECK (revision >= 1),
+  revision   INTEGER NOT NULL CHECK (typeof(revision) = 'integer' AND revision >= 1),
   action     TEXT    NOT NULL CHECK (action IN ('confirm', 'retract', 'cancel', 'restore')),
   source     TEXT    NOT NULL CHECK (source IN ('owner_admin', 'owner_bulk_po17')),
   -- The admin ACCOUNT that did it. One shared login proves the account, not the person,
@@ -46,7 +55,11 @@ CREATE TABLE IF NOT EXISTS order_events (
   operation  TEXT    CHECK (operation IS NULL OR operation = 'po17'),
   -- Why, for a cancellation: the owner's own words, clipped by the page to 200 characters.
   reason     TEXT    CHECK (reason IS NULL OR (action = 'cancel' AND length(reason) <= 200)),
-  at         TEXT    NOT NULL,
+  -- An exact UTC instant from the database's clock, and a real one: not 'x', not a date
+  -- that does not exist, not a local time without its zone. It must read back as itself
+  -- through the clock's own format -- `IS`, so an unreadable text (NULL) fails rather than
+  -- passing as CHECKs pass NULL. (No GLOB: D1 refuses a pattern this long.)
+  at         TEXT    NOT NULL CHECK (strftime('%Y-%m-%dT%H:%M:%fZ', at) IS at),
   CHECK ((source = 'owner_bulk_po17') = (operation IS NOT NULL)),
   CHECK (operation IS NULL OR action = 'confirm'),
   UNIQUE (order_id, revision)
@@ -99,7 +112,10 @@ WHEN NEW.revision IS NOT OLD.revision
   OR NEW.fulfilment_source IS NOT OLD.fulfilment_source
   OR NEW.fulfilment_confirmed_at IS NOT OLD.fulfilment_confirmed_at
   OR NEW.cancelled_at IS NOT OLD.cancelled_at
-  OR NEW.cancelled_reason IS NOT OLD.cancelled_reason
+  -- The sweep emptying the reason with the guest's details is not a change of what became
+  -- of the order; anything else done to the reason is.
+  OR (NEW.cancelled_reason IS NOT OLD.cancelled_reason
+      AND NOT (NEW.cancelled_reason IS NULL AND NEW.details_purged_at IS NOT NULL))
 BEGIN
   SELECT RAISE(ABORT, 'an order changes only through its event')
    WHERE NOT EXISTS (
@@ -118,8 +134,17 @@ BEGIN
    );
 END;
 
+-- Append-only, with one exception: the reason of an order whose guest details were swept
+-- is emptied, and nothing else about the event moves.
 CREATE TRIGGER IF NOT EXISTS order_events_never_change
 BEFORE UPDATE ON order_events
+WHEN NOT (
+  OLD.reason IS NOT NULL AND NEW.reason IS NULL
+  AND NEW.id IS OLD.id AND NEW.order_id IS OLD.order_id AND NEW.revision IS OLD.revision
+  AND NEW.action IS OLD.action AND NEW.source IS OLD.source AND NEW.actor IS OLD.actor
+  AND NEW.operation IS OLD.operation AND NEW.at IS OLD.at
+  AND EXISTS (SELECT 1 FROM orders o WHERE o.id = OLD.order_id AND o.details_purged_at IS NOT NULL)
+)
 BEGIN
   SELECT RAISE(ABORT, 'order_events is append-only');
 END;
@@ -140,7 +165,7 @@ CREATE TABLE IF NOT EXISTS operation_receipts (
   applied   INTEGER NOT NULL CHECK (applied = expected),
   digest    TEXT    NOT NULL,
   actor     TEXT    NOT NULL CHECK (actor = 'admin'),
-  at        TEXT    NOT NULL
+  at        TEXT    NOT NULL CHECK (strftime('%Y-%m-%dT%H:%M:%fZ', at) IS at)
 );
 
 CREATE TRIGGER IF NOT EXISTS operation_receipts_never_change
