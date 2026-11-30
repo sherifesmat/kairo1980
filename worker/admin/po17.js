@@ -71,10 +71,12 @@ export async function preflight(env) {
   const receipt = await env.DB.prepare('SELECT * FROM operation_receipts WHERE operation = ?1')
     .bind(OPERATION).first();
   if (receipt) {
-    const wrong = await receiptHolds(env, receipt);
+    // Applied only when nothing at all is wrong: a manifest that no longer matches its
+    // digest is drift even beside a receipt that checks out (KBOSS R48 (5) O6).
+    const wrong = [...problems, ...(await receiptHolds(env, receipt))];
     return wrong.length
-      ? { state: 'drifted', receipt, problems: [...problems, ...wrong], rows: [] }
-      : { state: 'applied', receipt, problems, rows: [] };
+      ? { state: 'drifted', receipt, problems: wrong, rows: [] }
+      : { state: 'applied', receipt, problems: [], rows: [] };
   }
 
   const { results } = await env.DB.prepare(
@@ -107,6 +109,17 @@ export async function preflight(env) {
   return { state: problems.length ? 'drifted' : 'initial', problems, rows: results, excluded };
 }
 
+/** Whether anything of the operation is on the site: its receipt and its events, read
+ *  in ONE statement, so a commit can never fall between the two reads (KBOSS R48 (5) O6). */
+async function traces(env) {
+  const row = await env.DB.prepare(
+    `SELECT (SELECT count(*) FROM operation_receipts WHERE operation = ?1) AS receipts,
+            (SELECT count(*) FROM order_events WHERE operation = ?1) AS events`
+  ).bind(OPERATION).first();
+  if (!row) throw new Error('the database answered nothing');
+  return { receipts: Number(row.receipts), events: Number(row.events) };
+}
+
 /** How many events name this operation, receipt or not. */
 async function operationEvents(env) {
   const row = await env.DB.prepare('SELECT count(*) AS n FROM order_events WHERE operation = ?1')
@@ -126,20 +139,32 @@ async function readback(env) {
 
      written     -- the receipt exists and checks out (`applied`).
      not written -- read again: no receipt, and not one event of the operation.
-     unknown     -- anything else, including a read that failed. The button is not offered;
-                    the owner is told to stop, never to press again.
+     unknown     -- anything else, including a read that failed. The button is not offered
+                    in that answer, and the owner is told to stop. Nothing durable holds the
+                    page shut: reopening it reads the database afresh, and it offers the
+                    button again only when not one trace of the operation is there -- which is
+                    exactly when nothing was written, so pressing then cannot write twice.
+
+     A receipt that checks out with a readback that fails is still written: what was done
+     is known, how many are marked now is not.
 
    Every read goes to the primary database: the Worker uses `env.DB` without a read-replica
    session, so what it reads is what was committed. */
-const UNKNOWN = 'Whether the write happened is not known. Do not press again: nothing will be '
-  + 'written from this page until what the database holds has been checked.';
+const UNKNOWN = 'Whether the write happened is not known. Stop here and do not press again. '
+  + 'Open this page again later: it reads the database afresh, and offers the button only if not '
+  + 'one trace of this operation is there.';
 
 async function outcome(env, conflict) {
   let after;
   try {
     after = await preflight(env);
-    if (after.state === 'applied') return { ...after, written: true, marked: await readback(env) };
-    if (!after.receipt && (await operationEvents(env)) === 0) {
+    if (after.state === 'applied') {
+      let marked = null;
+      try { marked = await readback(env); } catch { /* applied is known; the count is not */ }
+      return { ...after, written: true, marked };
+    }
+    const seen = await traces(env);
+    if (seen.receipts === 0 && seen.events === 0) {
       return {
         ...after,
         written: false,
@@ -211,7 +236,10 @@ export async function save(request, env, url) {
   // The owner confirms the digest he approved, not merely a button.
   if (String(form.get('digest') || '') !== DIGEST) return render(await preflight(env), 'The digest did not match. Nothing was written.');
   const result = await apply(env);
-  return render(result, result.error || (result.written ? `Done: ${result.marked} of the 30 orders are marked as delivered.` : null));
+  const done = result.marked === null
+    ? 'Done: the receipt checks out. How many of the 30 are marked now could not be read.'
+    : `Done: ${result.marked} of the 30 orders are marked as delivered.`;
+  return render(result, result.error || (result.written ? done : null));
 }
 
 function render(found, message = null) {
@@ -220,7 +248,7 @@ function render(found, message = null) {
     initial: 'Ready. All 30 orders are as the manifest says.',
     applied: `Already done${found.receipt ? ` on ${esc(found.receipt.at)}` : ''}. Nothing more will be written.`,
     drifted: 'Not ready. Nothing will be written until every line below is resolved.',
-    unknown: 'Stopped. Nothing will be written from this page until the database has been checked.'
+    unknown: 'Stopped. Whether it was written is not known; this answer offers nothing to press.'
   }[found.state];
   const body = `<h1>PO-17: orders before the Delivered button</h1>
 ${message ? `<div class="hint"><b>${esc(message)}</b></div>` : ''}

@@ -92,6 +92,22 @@ test('on workerd, a direct change without its event and an impossible event are 
   assert.equal((await eventsOf('wd-3')).length, 0);
 });
 
+test('on workerd, a cancellation after the sweep is kept and its reason is not', async () => {
+  await anOrder('wd-4');
+  await env.DB.prepare("UPDATE orders SET details_purged_at = '2026-11-01T00:00:00.000Z' WHERE id = 'wd-4'").run();
+  const res = await press(cancel, 'wd-4', { revision: '0', reason: 'guest Anna rang' });
+  assert.equal(noteOf(res), 'cancel', 'D1 refused the cancellation of a swept order');
+  const o = await order('wd-4');
+  const [event] = await eventsOf('wd-4');
+  assert.ok(o.cancelled_at);
+  assert.deepEqual([o.cancelled_reason, event.reason], [null, null]);
+  await anOrder('wd-5');
+  await env.DB.prepare("UPDATE orders SET details_purged_at = '2026-11-01T00:00:00.000Z' WHERE id = 'wd-5'").run();
+  await assert.rejects(env.DB.prepare(
+    "INSERT INTO order_events (order_id, revision, action, source, actor, reason, at) VALUES ('wd-5', 1, 'cancel', 'owner_admin', 'admin', 'x', '2026-11-29T18:00:00.000Z')"
+  ).run(), /guest details were erased/);
+});
+
 /* PO-17 on workerd: the one batch, its receipt, and all-or-none, on D1's own engine. */
 
 const sqliteUTC = (iso) => new Date(iso).toISOString().slice(0, 19).replace('T', ' ');

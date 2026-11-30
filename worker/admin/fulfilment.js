@@ -51,7 +51,9 @@ export const DB_NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
 /** The one statement of one transition. `also` adds conditions on the order as it stands
  *  (PO-17 asks for its exact type and placing time), each with its own bound value. The
- *  event's time is the database's, never the Worker's (KBOSS R48 (4) O1/O4). */
+ *  event's time is the database's, never the Worker's (KBOSS R48 (4) O1/O4). A reason is
+ *  kept only while the guest's details are: on an order whose details were swept, the
+ *  cancellation is recorded and its free text is not (KBOSS R48 (5) O1). */
 export function transitionStatement(db, {
   id, revision, action, source, reason = null, operation = null, also = []
 }) {
@@ -63,7 +65,8 @@ export function transitionStatement(db, {
   }).join('');
   return db.prepare(
     `INSERT INTO order_events (order_id, revision, action, source, actor, operation, reason, at)
-     SELECT id, revision + 1, ?3, ?4, '${ACTOR}', ?5, ?6, ${DB_NOW}
+     SELECT id, revision + 1, ?3, ?4, '${ACTOR}', ?5,
+            CASE WHEN details_purged_at IS NULL THEN ?6 END, ${DB_NOW}
        FROM orders
       WHERE id = ?1 AND revision = ?2 AND ${needs}${extra}
      RETURNING id`

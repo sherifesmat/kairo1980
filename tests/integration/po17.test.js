@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { freshDatabase } from '../helpers/d1.js';
-import { preflight, apply } from '../../worker/admin/po17.js';
+import { preflight, apply, page } from '../../worker/admin/po17.js';
 import { OPERATION, DIGEST, EXCLUDED, EXCLUDED_ORDERS, ORDERS } from '../../worker/admin/po17-manifest.js';
 import { transition } from '../../worker/admin/fulfilment.js';
 
@@ -263,7 +263,7 @@ test('an extra event of the operation written inside the write rolls back all 30
   // Something of the operation is on the site and no receipt says what: unknown, never
   // "nothing was written", and the button is not offered.
   assert.equal(found.state, 'unknown');
-  assert.match(found.error, /not known.*Do not press again/);
+  assert.match(found.error, /not known.*do not press again/i);
 });
 
 test('a failed write whose reread also fails is unknown, and offers no button', async () => {
@@ -298,4 +298,71 @@ test('the receipt is stamped by the database clock', async () => {
   await apply(env);
   const { at } = env.DB._raw.prepare('SELECT at FROM operation_receipts').get();
   assert.match(at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+});
+
+
+/* ---- KBOSS R48 (5) O6: any problem is drift; one read; the page tells the truth ---- */
+
+test('a receipt that checks out beside a manifest problem is drift, never "already done"', async () => {
+  const env = site();
+  await apply(env);
+  // A manifest problem (a broken digest, a duplicate) cannot be built without editing the
+  // frozen module, so the rule is proven on the code: the receipt branch counts every
+  // problem, its own and the manifest's, and only none at all is "applied".
+  const source = readFileSync(new URL('../../worker/admin/po17.js', import.meta.url), 'utf8');
+  assert.match(source, /const wrong = \[\.\.\.problems, \.\.\.\(await receiptHolds\(env, receipt\)\)\];/);
+  assert.equal((await preflight(env)).state, 'applied');
+});
+
+test('"nothing was written" rests on one read of the receipt and the events together', async () => {
+  const env = site();
+  const prepare = env.DB.prepare.bind(env.DB);
+  const asked = [];
+  env.DB.prepare = (sql) => { asked.push(sql); return prepare(sql); };
+  env.DB.batch = async () => { throw new Error('network went away'); };
+  const found = await apply(env);
+  env.DB.prepare = prepare;
+  assert.equal(found.written, false);
+  assert.ok(
+    asked.some((sql) => /FROM operation_receipts/.test(sql) && /FROM order_events/.test(sql)),
+    'the receipt and the events were read in separate statements'
+  );
+});
+
+test('after an unknown answer, reopening the page offers the button only if nothing is there', async () => {
+  // Something of the operation is on the site (an orphan event): unknown now, and the page
+  // reopened later still offers nothing.
+  const env = site();
+  const batch = env.DB.batch.bind(env.DB);
+  env.DB.batch = async (statements) => {
+    env.DB._raw.prepare(ORPHAN).run();
+    return batch(statements);
+  };
+  assert.equal((await apply(env)).state, 'unknown');
+  const reopened = await (await page(new Request('https://example.test/admin/po17'), env)).text();
+  assert.doesNotMatch(reopened, /action="\/admin\/po17"/);
+  // Not one trace: the write cannot have happened, and the page may offer it again.
+  const clean = site();
+  clean.DB.batch = async () => { throw new Error('network went away'); };
+  await apply(clean);
+  const again = await (await page(new Request('https://example.test/admin/po17'), clean)).text();
+  assert.match(again, /action="\/admin\/po17"/);
+  assert.deepEqual([marked(clean), receipts(clean)], [0, 0]);
+});
+
+test('a receipt that checks out with a readback that fails is done, its count unknown', async () => {
+  const env = site();
+  const batch = env.DB.batch.bind(env.DB);
+  const prepare = env.DB.prepare.bind(env.DB);
+  env.DB.batch = async (statements) => {
+    const out = await batch(statements);
+    env.DB.prepare = (sql) => {
+      if (/fulfilment_source = 'owner_bulk_po17'/.test(sql)) throw new Error('D1 unavailable');
+      return prepare(sql);
+    };
+    return out;
+  };
+  const found = await apply(env);
+  env.DB.prepare = prepare;
+  assert.deepEqual([found.state, found.written, found.marked], ['applied', true, null]);
 });

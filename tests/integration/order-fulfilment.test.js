@@ -420,3 +420,36 @@ test('a report of no orders still answers on the database clock', async (t) => {
   assert.match(empty.readAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
   assert.ok(Math.abs(Date.parse(empty.readAt) - Date.now()) < 60_000);
 });
+
+
+/* ---- KBOSS R48 (5) O1: a cancellation after the sweep keeps no reason ---- */
+
+test('an order cancelled after its guest details were swept is cancelled, and keeps no reason', async () => {
+  const { freshDatabase } = await import('../helpers/d1.js');
+  const { transition } = await import('../../worker/admin/fulfilment.js');
+  const DB = freshDatabase();
+  DB._raw.prepare(
+    `INSERT INTO orders (id, reference, order_type, pay_method, lines, subtotal, total, created_at)
+     VALUES ('swept', 'K-S', 'delivery', 'onsite', '[]', 1000, 1000, '2026-08-01 18:00:00')`
+  ).run();
+  DB._raw.prepare("UPDATE orders SET details_purged_at = '2026-11-01T00:00:00.000Z' WHERE id = 'swept'").run();
+  const ok = await transition({ DB }, {
+    id: 'swept', revision: 0, action: 'cancel', source: 'owner_admin', reason: 'guest Anna rang'
+  });
+  assert.equal(ok, true, 'the cancellation itself was refused');
+  const order = DB._raw.prepare("SELECT cancelled_at, cancelled_reason FROM orders WHERE id = 'swept'").get();
+  const event = DB._raw.prepare("SELECT action, reason FROM order_events WHERE order_id = 'swept'").get();
+  assert.ok(order.cancelled_at);
+  assert.equal(order.cancelled_reason, null, 'personal text came back onto a swept order');
+  assert.deepEqual([event.action, event.reason], ['cancel', null]);
+  // Nor by a hand-written cancellation on another swept order.
+  DB._raw.prepare(
+    `INSERT INTO orders (id, reference, order_type, pay_method, lines, subtotal, total, created_at)
+     VALUES ('swept-2', 'K-T', 'delivery', 'onsite', '[]', 1000, 1000, '2026-08-01 18:00:00')`
+  ).run();
+  DB._raw.prepare("UPDATE orders SET details_purged_at = '2026-11-01T00:00:00.000Z' WHERE id = 'swept-2'").run();
+  assert.throws(() => DB._raw.prepare(
+    "INSERT INTO order_events (order_id, revision, action, source, actor, reason, at) VALUES ('swept-2', 1, 'cancel', 'owner_admin', 'admin', 'guest Anna rang', '2026-11-30T00:00:00.000Z')"
+  ).run(), /guest details were erased/);
+  assert.equal(DB._raw.prepare("SELECT count(*) AS n FROM order_events WHERE order_id = 'swept-2'").get().n, 0);
+});

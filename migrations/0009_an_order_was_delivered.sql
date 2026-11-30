@@ -86,6 +86,17 @@ BEGIN
    );
 END;
 
+-- A reason is personal free text, kept only with the guest's details: never written onto
+-- an order whose details were swept, however the event is inserted (KBOSS R48 (5) O1).
+CREATE TRIGGER IF NOT EXISTS a_swept_order_takes_no_reason
+BEFORE INSERT ON order_events
+WHEN NEW.reason IS NOT NULL
+BEGIN
+  SELECT RAISE(ABORT, 'this order''s guest details were erased: no reason is kept for it')
+   WHERE EXISTS (SELECT 1 FROM orders o
+                  WHERE o.id = NEW.order_id AND o.details_purged_at IS NOT NULL);
+END;
+
 -- The event IS the change. A guard on `revision` lets this one UPDATE through the trigger
 -- below: it moves the revision to exactly the event's.
 CREATE TRIGGER IF NOT EXISTS an_event_is_the_change
