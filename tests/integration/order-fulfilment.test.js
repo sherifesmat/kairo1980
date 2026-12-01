@@ -453,3 +453,36 @@ test('an order cancelled after its guest details were swept is cancelled, and ke
   ).run(), /guest details were erased/);
   assert.equal(DB._raw.prepare("SELECT count(*) AS n FROM order_events WHERE order_id = 'swept-2'").get().n, 0);
 });
+
+/* A real browser computes the Origin it sends with a form from the page's Referrer-Policy
+   (Fetch, "append a request Origin header"): under `no-referrer` it is `null` for every
+   POST, and the check above then refuses the site's own buttons. That reached production
+   on 01.12.2026 because every test here set the Origin header itself. */
+const ORIGIN_SENT_FOR_SAME_ORIGIN_POST = {
+  'no-referrer': 'null',
+  'same-origin': SITE,
+  'strict-origin': SITE,
+  'strict-origin-when-cross-origin': SITE,
+  'no-referrer-when-downgrade': SITE,
+  origin: SITE,
+  'origin-when-cross-origin': SITE
+};
+
+test('every admin page lets the browser send the Origin its own buttons are checked for', async (t) => {
+  const s = await setUp(t);
+  for (const path of ['/admin', '/admin/orders?day=2026-11-29', '/admin/po17']) {
+    const page = await worker.fetch(new Request(`${SITE}${path}`, { headers: { cookie: s.cookie } }), s.env, s.c);
+    assert.equal(page.status, 200, path);
+    const policy = page.headers.get('referrer-policy');
+    assert.ok(policy in ORIGIN_SENT_FOR_SAME_ORIGIN_POST, `${path}: unknown policy ${policy}`);
+    const origin = ORIGIN_SENT_FOR_SAME_ORIGIN_POST[policy];
+    assert.equal(origin, SITE, `${path}: under ${policy} a browser posts Origin ${origin}`);
+    // And the button pressed from that page, with what the browser would send, is taken.
+    if (path.startsWith('/admin/orders')) {
+      const res = await press(s, 'delivered', { revision: '0' }, { Origin: origin, 'Sec-Fetch-Site': 'same-origin' });
+      assert.equal(noteOf(res), 'confirm', path);
+    }
+  }
+  const login = await worker.fetch(new Request(`${SITE}/admin/login`), s.env, s.c);
+  assert.equal(ORIGIN_SENT_FOR_SAME_ORIGIN_POST[login.headers.get('referrer-policy')], SITE, 'login page');
+});

@@ -31,7 +31,11 @@ export function adminHeaders(nonce, extra = {}) {
     'Cache-Control': 'no-store, no-cache, must-revalidate, private',
     'X-Robots-Tag': 'noindex, nofollow, noarchive',
     'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
+    // `same-origin`, never `no-referrer`: under `no-referrer` a browser sends
+    // `Origin: null` with every form it posts, so the site's own buttons (Delivered,
+    // Handed over, not taken, PO-17) were refused by `fromOurOwnPage` (01.12.2026, live).
+    // `same-origin` still sends nothing to any other site.
+    'Referrer-Policy': 'same-origin',
     'Content-Security-Policy': [
       "default-src 'none'",
       `style-src 'nonce-${nonce}'`,
