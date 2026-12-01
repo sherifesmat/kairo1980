@@ -33,6 +33,10 @@ class Statement {
   }
 
   async run() {
+    return this.runNow();
+  }
+
+  runNow() {
     const result = this.#prepared().run(...this.args);
     return { success: true, meta: { changes: Number(result.changes) } };
   }
@@ -56,6 +60,20 @@ export function freshDatabase({ serviceMode = 'delivery' } = {}) {
     .run('service_mode', JSON.stringify(serviceMode));
   return {
     prepare: (sql) => new Statement(db, sql),
+    /* D1's batch is one transaction: every statement or none. A statement that throws
+       -- a CHECK, a trigger's RAISE -- rolls back every statement before it, which is
+       exactly what the order buttons and the PO-17 write rely on. */
+    batch: async (statements) => {
+      db.exec('BEGIN');
+      try {
+        const results = statements.map((statement) => statement.runNow());
+        db.exec('COMMIT');
+        return results;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
     // Not part of D1's surface — the tests use it to look at raw rows.
     _raw: db
   };
