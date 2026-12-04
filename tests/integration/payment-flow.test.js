@@ -1290,8 +1290,8 @@ test('a closed kitchen is not given a cash order either', async (t) => {
   const res = await worker.fetch(post('/api/orders/announce', CASH_ORDER), env, c);
   await c.settled();
 
-  assert.equal(res.status, 503, 'a closed kitchen was handed an order it had refused');
-  assert.equal((await res.json()).error.code, 'ordering_closed');
+  assert.equal(res.status, 409, 'a closed kitchen was handed an order it had refused');
+  assert.equal((await res.json()).error.code, 'ordering_closed_now');
 
   // Nothing recorded, and nothing announced: no row to become a sale, and no alert
   // telling a closed kitchen to cook.
@@ -1310,10 +1310,12 @@ test('an order for after we reopen is ordinary, closure or not', async (t) => {
 
   await env.DB.prepare(
     "INSERT INTO settings (key, value) VALUES ('ordering', ?1)"
-  ).bind(JSON.stringify({ open: false, resumesAt: '2026-08-15T10:00:00.000Z' })).run();
+  ).bind(JSON.stringify({ open: false, resumesAt: '2099-01-01T10:00:00.000Z' })).run();
 
+  /* A real future moment: since WEBSITE_AFTER_HOURS a time already past is
+     refused, and 16.08.2026 has passed. */
   const res = await worker.fetch(
-    post('/api/orders/announce', { ...CASH_ORDER, when: { date: '2026-08-16', time: '19:00' } }),
+    post('/api/orders/announce', { ...CASH_ORDER, when: { date: '2099-01-02', time: '19:00' } }),
     env, c);
   await c.settled();
 

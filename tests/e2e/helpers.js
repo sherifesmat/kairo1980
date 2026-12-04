@@ -46,12 +46,14 @@ export async function choosePickup(page) {
     await expect(page.locator('#cartPanel [data-type="delivery"]')).toHaveCount(0);
     await expect(page.locator('#cartPanel .cart-note', { hasText: 'Rostocker Straße 20a' })).toHaveCount(1);
     await expect(page.locator('#fAddressWrap')).toBeHidden();
+    await scheduleIfClosed(page, 'pickup');
     return;
   }
   const button = page.locator('[data-type="pickup"]');
   await expect(button, 'delivery mode must still offer pickup').toBeVisible();
   await button.click();
   await expect(button).toHaveClass(/(^|\s)active(\s|$)/);
+  await scheduleIfClosed(page, 'pickup');
 }
 
 /* Delivery is not on offer at every hour: a driver's shift starts later than
@@ -116,6 +118,56 @@ export async function chooseDelivery(page) {
   }
 
   await button.click();
+  await scheduleIfClosed(page, 'delivery');
+}
+
+/* Since WEBSITE_AFTER_HOURS the SERVER refuses an "as soon as possible" order
+   outside the hours, and the page asks again at the moment of sending. A test
+   about fees, towns or payments is not a test about the clock: when the shop is
+   not open now (or closes within five minutes), it orders for the next window
+   that serves this type, a quarter of an hour in, as a guest would. Read from
+   the page's own KAIRO_CONFIG, never typed here. */
+export async function scheduleIfClosed(page, type) {
+  const slot = await page.evaluate((kind) => {
+    const hours = window.KAIRO_CONFIG.hours;
+    const KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    const from = kind === 'delivery' ? (hours.deliveryFrom || '') : '';
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const windowsOn = (d) => {
+      const day = hours.days[KEYS[(d.getDay() + 6) % 7]];
+      if (!day || day.closed) return [];
+      const out = [];
+      for (const w of [day.lunch, day.evening]) {
+        if (!w) continue;
+        if (from && from >= w[1]) continue;
+        out.push([from && from > w[0] ? from : w[0], w[1]]);
+      }
+      return out;
+    };
+    const at = (d, hhmm, plus = 0) => {
+      const [h, m] = hhmm.split(':').map(Number);
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m + plus);
+    };
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const margin = new Date(now.getTime() + 5 * 60000);
+    if (windowsOn(today).some(([a, b]) => at(today, a) <= now && margin < at(today, b))) return null;
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+      for (const [a] of windowsOn(d)) {
+        const t = at(d, a, 15);
+        if (t > now) {
+          return { date: `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`,
+                   time: `${pad(t.getHours())}:${pad(t.getMinutes())}` };
+        }
+      }
+    }
+    return null;
+  }, type);
+  if (!slot) return;
+  await page.locator('[data-when="scheduled"]').click();
+  await page.locator('#fDate').fill(slot.date);
+  await page.locator('#fTime').fill(slot.time);
 }
 
 export async function fillContact(page, {
@@ -162,9 +214,21 @@ export async function choosePostcode(page, postcode, town = null) {
 export async function captureWhatsApp(page) {
   await page.addInitScript(() => {
     window.__waUrl = null;
+    window.__opened = 0;
+    /* Since PO-21 an unpaid order opens a BLANK tab in the click and points it
+       at WhatsApp only once the server accepted the order; a paid one still
+       opens WhatsApp directly. Both are captured: the URL a tab is opened at,
+       and the URL a tab is later sent to. A tab that is closed again (the order
+       was refused, or its outcome is unknown) never reaches WhatsApp. */
     window.open = (url) => {
-      window.__waUrl = url;
-      return { closed: false, opener: null, focus() {}, close() {} };
+      window.__opened += 1;
+      const tab = { closed: false, opener: null, focus() {}, close() { tab.closed = true; },
+                    document: { title: '', body: { textContent: '' } } };
+      Object.defineProperty(tab, 'location', {
+        value: { set href(u) { if (!tab.closed) window.__waUrl = u; } }
+      });
+      if (url) window.__waUrl = url;
+      return tab;
     };
   });
   return async () => {

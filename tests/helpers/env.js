@@ -53,11 +53,26 @@ ${menuHtml(items)}
   };
 }
 
+/* Open around the clock, unless a test says otherwise.
+   Since WEBSITE_AFTER_HOURS the server refuses an order outside the hours, the
+   driver's shift and tonight's extension. Tests about everything else (money,
+   pricing, webhooks) run at whatever time CI runs them, so their database holds
+   an extension and a driver's shift lasting until 2100: the hours are then never
+   the reason an order is refused. Tests ABOUT the hours pass `{ alwaysOpen:
+   false }` and set the clock (`CLOCK`) and the settings themselves. */
+export function alwaysOpen(db) {
+  const put = db._raw.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
+  put.run('extension', JSON.stringify({ from: '2000-01-01T00:00:00.000Z', until: '2100-01-01T00:00:00.000Z' }));
+  put.run('shift', JSON.stringify({ from: '', until: '2100-01-01T00:00:00.000Z' }));
+  return db;
+}
+
 /** A full Worker env: assets, a migrated database and PayPal credentials. */
-export function workerEnv(items, overrides = {}) {
+export function workerEnv(items, overrides = {}, { alwaysOpen: open = true } = {}) {
+  const db = freshDatabase();
   return {
     ...menuStub(items),
-    DB: freshDatabase(),
+    DB: open ? alwaysOpen(db) : db,
     PAYPAL_CLIENT_ID: 'test-client-id',
     PAYPAL_CLIENT_SECRET: 'test-secret',
     PAYPAL_WEBHOOK_ID: 'test-webhook-id',

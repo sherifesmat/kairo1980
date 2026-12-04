@@ -75,7 +75,10 @@ export function forgetCache(env) {
   if (env && env.DB) cache.delete(env.DB);
 }
 
-export async function readSettings(env) {
+/* `fresh` bypasses the 5-second cache. An order's admission reads it so: "stop
+   taking orders" means now for the decision that takes one, not five seconds
+   later (WEBSITE_AFTER_HOURS, Agreed 2). The read it makes refreshes the cache. */
+export async function readSettings(env, { fresh = false } = {}) {
   /* No database bound at all — a preview deployment, or a caller that only
      wanted a price. The published defaults are a complete answer, and the
      cache is keyed on the binding, so without one there is nothing to key on:
@@ -95,6 +98,7 @@ export async function readSettings(env) {
       prices: {},
       addons: null,
       unreadable: false,
+      corrupt: false,
       hoursVersion: '0',
       soldOutVersion: '0',
       pricesVersion: '0'
@@ -102,7 +106,7 @@ export async function readSettings(env) {
   }
 
   const held = cache.get(env.DB);
-  if (held && held.until > Date.now()) return held.value;
+  if (!fresh && held && held.until > Date.now()) return held.value;
 
   let rows = [];
   let unreadable = false;
@@ -121,13 +125,20 @@ export async function readSettings(env) {
   }
 
   const raw = {};
+  const unparsed = new Set();
   for (const row of rows) {
-    try { raw[row.key] = JSON.parse(row.value); } catch { /* ignore a bad row */ }
+    try { raw[row.key] = JSON.parse(row.value); } catch { unparsed.add(row.key); }
   }
 
   const mode = serviceMode(raw[SERVICE_MODE]);
   const hoursKey = mode === "pickup" ? PICKUP_HOURS : HOURS;
   const custom = normaliseHours(raw[hoursKey]);
+  /* A saved row that decides whether an order may be taken, and cannot be
+     understood. Pages fall back to the published defaults as before; a new
+     order is refused (worker/admission.js), because a default week is not the
+     week the restaurant typed. An ABSENT row is not corrupt. */
+  const corrupt = [SERVICE_MODE, hoursKey, ORDERING, EXTENSION, SHIFT, HOLIDAY].some((k) => unparsed.has(k))
+    || (rows.some((r) => r.key === hoursKey) && !custom);
   const value = {
     ordering: normaliseOrdering(raw[ORDERING]),
     serviceMode: mode,
@@ -171,6 +182,7 @@ export async function readSettings(env) {
        worker/site-data.js — not here, where the menu is not known. */
     addons: normaliseAddons(raw[ADDONS]),
     unreadable,
+    corrupt,
     pricesVersion: (rows.find((r) => r.key === PRICES) || {}).updated_at || '0'
   };
 

@@ -16,12 +16,14 @@
    this page was "I cannot even call him". */
 
 import { layout, esc, newNonce, adminHeaders } from './pages.js';
-import { berlinDay } from '../berlin.js';
+import { berlinDay, berlinTime, parseStamp } from '../berlin.js';
 import { moneyState } from '../payments/store.js';
 import { fromOurOwnPage, revisionOf, transition } from './fulfilment.js';
 
 const money = (cents) => (cents / 100).toFixed(2).replace('.', ',') + ' €';
-const clock = (iso) => (iso || '').slice(11, 16);
+/* Every time on this page is Berlin's. D1 stores UTC, and printing the stored
+   wall clock showed an order placed at 21:01 as 20:01 (03.12.2026). */
+const clock = (stamp) => berlinTime(stamp);
 
 export async function page(request, env, url) {
   // Berlin, because that is the day the restaurant is working.
@@ -40,7 +42,8 @@ export async function page(request, env, url) {
      zone is added only when it is missing, rather than assumed either way. */
 
   const { results: rows } = await env.DB.prepare(
-    `SELECT o.*, p.status AS payment_status, p.captured_at AS payment_captured_at
+    `SELECT o.*, p.status AS payment_status, p.captured_at AS payment_captured_at,
+            p.amount AS payment_amount, p.refunded_amount AS payment_refunded
        FROM orders o
        LEFT JOIN payments p ON p.id = COALESCE(o.payment_id, o.claimed_payment_id)
       WHERE substr(o.created_at, 1, 10) BETWEEN date(?1, '-1 day') AND date(?1, '+1 day')
@@ -108,11 +111,18 @@ export async function page(request, env, url) {
   const orphans = unmatched.filter((o) => berlinDay(o.captured_at) === day);
   const unfinished = unsettled.filter((p) => berlinDay(p.created_at) === day);
 
-  const totals = orders.reduce((a, o) => ({
-    orders: a.orders + 1,
-    net: a.net + o.total,
-    cash: a.cash + (o.pay_method === 'onsite' ? 1 : 0)
-  }), { orders: 0, net: 0, cash: 0 });
+  /* An order the restaurant did not take is not an order of the day: it is
+     listed, struck through, and counted on its own line, never in the cards.
+     A not-taken order still showed in the day's value and in "Pay on arrival"
+     (03.12.2026: 69,25 € turned away at 21:03, counted as taken). */
+  const totals = orders.reduce((a, o) => (o.cancelled_at
+    ? { ...a, notTaken: a.notTaken + 1, notTakenValue: a.notTakenValue + o.total,
+        held: a.held + (moneyHeld(o) ? 1 : 0) }
+    : { ...a,
+        orders: a.orders + 1,
+        net: a.net + o.total,
+        cash: a.cash + (o.pay_method === 'onsite' ? 1 : 0) }),
+  { orders: 0, net: 0, cash: 0, notTaken: 0, notTakenValue: 0, held: 0 });
 
   const nonce = newNonce();
   return new Response(
@@ -225,6 +235,35 @@ function shiftDay(day, n) {
   return date.toISOString().slice(0, 10);
 }
 
+/* Money that arrived for an order the restaurant did not take, and has not all
+   gone back. Not a sale; not to be forgotten either: a refund or a word with
+   the guest is owed. */
+export function moneyHeld(o) {
+  return !!o.cancelled_at && !!o.payment_captured_at && o.payment_status !== 'refunded'
+    && Number(o.payment_refunded || 0) < Number(o.payment_amount || o.total || 0);
+}
+
+/* A paid order handed over when the restaurant was not open to new orders
+   (WEBSITE_AFTER_HOURS, Agreed 8). Only what the payment state proves, with
+   its real times: never "paid before closing", which nothing here knows. */
+function lateLine(o, settled) {
+  const handed = clock(o.created_at);
+  if (settled) {
+    return `<div class="warn"><b>Paid online · captured ${esc(clock(o.payment_captured_at))} · handed over ${esc(handed)}, after closing.</b></div>`;
+  }
+  return `<div class="warn"><b>Payment NOT confirmed · handed over ${esc(handed)}, after closing · do not cook until confirmed.</b></div>`;
+}
+
+/* When the server decided, if that was more than a minute before the row was
+   written: an order admitted at 20:59:59 and written after 21:00 was taken
+   while open, and says so (Agreed 7). */
+function admittedLine(o) {
+  const admitted = parseStamp(o.admitted_at);
+  const written = parseStamp(o.created_at);
+  if (!Number.isFinite(admitted) || !Number.isFinite(written) || written - admitted <= 60000) return '';
+  return `<p class="gone">Accepted at ${esc(clock(o.admitted_at))}, written at ${esc(clock(o.created_at))}.</p>`;
+}
+
 export function render({ day, orders, orphans, unfinished, totals, nonce, conflicts = [], note = null }) {
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const prev = shiftDay(day, -1);
@@ -316,12 +355,17 @@ export function render({ day, orders, orphans, unfinished, totals, nonce, confli
             : unverified && o.payment_captured_at ? 'PAYMENT NOT VERIFIED — CHECK' : 'PAYMENT NOT COMPLETED'}</span>
         ${o.business ? '<span class="tag">Company</span>' : ''}
         ${cancelled ? '<span class="tag no">NOT TAKEN</span>' : ''}
+        ${o.late_handover ? '<span class="tag unfin">AFTER CLOSING</span>' : ''}
         ${fulfilled ? `<span class="tag done">${handed.toUpperCase()}</span>` : ''}
         <span class="amt">${money(o.total)}</span>
       </div>
       ${unverified ? `<div class="warn"><b>Online-Zahlung nicht bestätigt — bitte prüfen.</b>
         The guest's browser named a payment that does not match this order (or has not taken
         the money). Treat it as unpaid until the payment is checked.</div>` : ''}
+      ${o.late_handover ? lateLine(o, settled) : ''}
+      ${admittedLine(o)}
+      ${moneyHeld(o) ? `<div class="warn"><b>Money held for an order not taken: refund or reconcile.</b>
+        ${money(o.payment_amount || o.total)} arrived${o.payment_refunded ? `, ${money(o.payment_refunded)} refunded` : ''}.</div>` : ''}
       ${who}
       <div class="items">${itemsOf(o.lines)}</div>
       ${!purged && o.notes ? `<div class="note-in"><b>Note:</b> ${esc(o.notes)}</div>` : ''}
@@ -402,10 +446,12 @@ ${NOTES[note] ? `<div class="${note === 'changed' || note === 'invalid' ? 'warn'
 
 <div class="cards">
   <div class="card"><span>Orders</span><b>${totals.orders}</b></div>
-  <div class="card"><span>Value</span><b>${money(totals.net)}</b></div>
+  <div class="card"><span>Ordered value</span><b>${money(totals.net)}</b></div>
   <div class="card"><span>Pay on arrival</span><b>${totals.cash}</b></div>
   <div class="card"><span>Unfinished</span><b>${unfinished.length}</b></div>
 </div>
+${totals.notTaken ? `<p class="gone">Not taken: ${totals.notTaken} · ${money(totals.notTakenValue)} ordered — not counted above.</p>` : ''}
+${totals.held ? `<div class="warn"><b>Money held for ${totals.held === 1 ? 'an order' : totals.held + ' orders'} not taken: refund or reconcile.</b></div>` : ''}
 
 ${conflicts.length ? `<div class="warn"><b>Check with the guest: an order did not match its payment.</b>
   Resolve each one in the chat. Never ask for a second payment.</div>

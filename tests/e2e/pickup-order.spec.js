@@ -257,14 +257,21 @@ test('when the browser blocks WhatsApp, the order is still one tap away', async 
   expect(decodeURIComponent(href)).toContain('Zwiebelringe (8 Stück)');
 });
 
-test('a throttled announce records nothing, and the guest\'s order still goes', async ({ page }) => {
-  // Fill this address's window, exactly as eleven quick orders would.
+/* Since PO-21 (KBOSS WEBSITE_AFTER_HOURS) WhatsApp opens only for an order the
+   server accepted. A throttled order is not recorded, so it is not sent either:
+   the guest is told plainly it was not placed and to call, and the basket stays.
+   Before PO-21 this asserted the opposite: WhatsApp first, whatever the server
+   said. The flood orders for the next open slot, so the hours are never the
+   reason anything here is refused. */
+test('a throttled order is not placed: nothing recorded, no WhatsApp, the basket kept', async ({ page }) => {
+  const open = (await comingDays(page)).find((d) => d.windows.length);
+  const when = { date: open.date, time: toClock(open.windows[0][0] + 60) };
   let throttled = null;
   for (let i = 0; i < 12 && !throttled; i++) {
     // One client address for the flood and for the guest below.
     const res = await page.request.post('/api/orders/announce', {
       headers: { 'CF-Connecting-IP': '127.0.0.1' },
-      data: { items: { 'zwiebelringe-8-stueck': 1 }, type: 'pickup', name: 'Flood', phone: '+49 1', time: 'x', when: null }
+      data: { items: { 'zwiebelringe-8-stueck': 1 }, type: 'pickup', name: 'Flood', phone: '+49 1', time: 'x', when }
     });
     if (res.status() === 202) throttled = await res.json();
     else expect(res.status(), 'no closure in this test, so each is recorded until the limit').toBe(200);
@@ -282,17 +289,20 @@ test('a throttled announce records nothing, and the guest\'s order still goes', 
   const announced = await observeAnnounce(page, { ip: '127.0.0.1' });
   await page.locator('#cartSend').click();
   const response = await announced();
-  expect(response.status).toBe(202);
-  expect(response.body).toEqual({ recorded: false });
-  expect(await whatsapp()).toContain('wa.me');
-  await expect(page.locator('.cart-sent')).toBeVisible();
+  expect(response.status).toBe(429);
+  expect(response.body.definitive).toBe(true);
+  expect(response.body.error.code).toBe('throttled');
+  await expect(page.locator('[data-checkout-state="refused"]')).toHaveAttribute('data-code', 'throttled');
+  expect(await page.evaluate(() => window.__waUrl)).toBeNull();
+  void whatsapp;
 });
 
-/* Loop WEBSITE_ORDERING, W01-03. Ordinary opening hours are advice, not a
-   lock: only a closure from /admin is a hard stop. A guest who asks for a time
-   we are not open is warned, the kitchen is told to check it, and the order is
-   still sent and still recorded — the restaurant answers it like a phone call. */
-test('a time outside opening hours is flagged for the kitchen, not refused', async ({ page }) => {
+/* Loop WEBSITE_ORDERING, W01-03 said ordinary opening hours were advice, not a
+   lock. KBOSS WEBSITE_AFTER_HOURS (Agreed 1, after the 21:01 order of
+   03.12.2026) supersedes it: a scheduled time outside the hours is refused by
+   the server, nothing is recorded or sent, and the next possible time is
+   offered for the guest to choose. */
+test('a time outside opening hours is refused, and the next time is offered', async ({ page }) => {
   const whatsapp = await captureWhatsApp(page);
   await page.goto('/?lang=de');
   await addItem(page, 'zwiebelringe-8-stueck', 1);
@@ -309,11 +319,13 @@ test('a time outside opening hours is flagged for the kitchen, not refused', asy
   const announced = await observeAnnounce(page);
   await send.click();
 
-  const message = decodeURIComponent((await whatsapp()).split('?text=')[1]);
-  expect(message).toContain('*! Wunschtermin ausserhalb der Öffnungszeiten — bitte prüfen');
   const { status, request, body } = await announced();
   expect(request.when).toEqual(slot);
-  expect(status).toBe(200);
-  expect(body.recorded).toBe(true);
-  expect((await reportedOrders(page)).filter((o) => o.reference === body.reference)).toHaveLength(1);
+  expect(status).toBe(409);
+  expect(body.error.code).toBe('outside_hours');
+  expect(body.next).toBeTruthy();
+  await expect(page.locator('[data-checkout-state="refused"]')).toBeVisible();
+  await expect(page.locator('[data-checkout="pick"]')).toBeVisible();
+  expect(await page.evaluate(() => window.__waUrl)).toBeNull();
+  void whatsapp;
 });

@@ -23,20 +23,12 @@
    widget. */
 
 import { layout, esc, newNonce, adminHeaders } from './pages.js';
+import { berlinDay } from '../berlin.js';
 
 const money = (cents) => (cents / 100).toFixed(2).replace('.', ',') + ' €';
 
-/* UTC in the database, Berlin on the till. `orders.created_at` is SQLite's
-   datetime('now') and carries no zone at all — JavaScript reads that as local
-   time and silently files a 23:00 order under the wrong day. The zone is added
-   only where it is missing. */
-function berlinDay(stamp) {
-  const text = String(stamp || '');
-  const utc = /[Z+]/.test(text) ? text : text.replace(' ', 'T') + 'Z';
-  const date = new Date(utc);
-  return isNaN(date.getTime())
-    ? '' : date.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-}
+/* UTC in the database, Berlin on the till: berlinDay() in worker/berlin.js,
+   the one strict reading of both stored timestamp shapes. */
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'];
@@ -62,7 +54,7 @@ export async function page(request, env, url) {
      actually known. A month of one restaurant's orders is a few hundred rows,
      and correctness across a DST boundary is worth more than the index. */
   const { results } = await env.DB.prepare(
-    `SELECT o.created_at, o.order_type, o.pay_method, o.total, o.business,
+    `SELECT o.created_at, o.order_type, o.pay_method, o.total, o.business, o.cancelled_at,
             p.status AS payment_status, p.amount AS paid_amount,
             p.refunded_amount AS refunded
        FROM orders o
@@ -75,12 +67,25 @@ export async function page(request, env, url) {
   const days = new Map();
   const totals = {
     orders: 0, net: 0, cash: 0, cashNet: 0, online: 0, onlineNet: 0,
-    delivery: 0, pickup: 0, business: 0, unsettled: 0, unsettledValue: 0
+    delivery: 0, pickup: 0, business: 0, unsettled: 0, unsettledValue: 0,
+    notTaken: 0, notTakenValue: 0, held: 0
   };
 
   for (const row of results) {
     const day = berlinDay(row.created_at);
     if (!day.startsWith(month)) continue;
+
+    /* An order the restaurant did not take is not a sale, cash or online: it
+       was counted as cash taken until 03.12.2026. Shown on its own line. Money
+       that did arrive for one, and has not all gone back, is flagged: it is not
+       revenue, and it is not nobody's either. */
+    if (row.cancelled_at) {
+      totals.notTaken += 1;
+      totals.notTakenValue += row.total;
+      if (SETTLED.has(row.payment_status) && row.payment_status !== 'refunded'
+          && Number(row.refunded || 0) < Number(row.paid_amount || 0)) totals.held += 1;
+      continue;
+    }
 
     const isCash = row.pay_method !== 'online';
     // Only money that actually arrived counts. See the note at the top.
@@ -191,6 +196,11 @@ export function render({ month, thisMonth, totals, days, nonce }) {
   <div><span>Delivery / Pickup</span><br>${totals.delivery} / ${totals.pickup}</div>
   <div><span>Company orders</span><br>${totals.business}</div>
 </div>
+
+${totals.notTaken ? `<p class="note">Not taken: ${totals.notTaken} order(s),
+  ${money(totals.notTakenValue)} ordered — not counted above.</p>` : ''}
+${totals.held ? `<div class="warn"><b>Money held for ${totals.held} order(s) not taken:
+  refund or reconcile.</b> It arrived, it is not a sale, and it is still here.</div>` : ''}
 
 ${totals.unsettled ? `<div class="warn"><b>${totals.unsettled} order(s)
   not counted</b> — started an online payment that never completed

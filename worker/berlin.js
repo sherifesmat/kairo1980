@@ -76,10 +76,30 @@ export function nextTimeOfDay(hhmm, instant = Date.now()) {
    by /admin/orders to choose a day's orders, and by the correction message to
    link to that same day (R5-03), so the two can never disagree. */
 export function berlinDay(stamp) {
-  const text = String(stamp || '');
-  const utc = /[Z+]|\d{2}:\d{2}$/.test(text.slice(10)) && /[Z+]/.test(text)
-    ? text
-    : text.replace(' ', 'T') + 'Z';
-  const date = new Date(utc);
-  return isNaN(date.getTime()) ? '' : dayOf(date.getTime());
+  const at = parseStamp(stamp);
+  return Number.isFinite(at) ? dayOf(at) : '';
+}
+
+/** A stored timestamp as epoch ms, or NaN. Two shapes are written, both UTC:
+ *  D1's `datetime('now')`, "YYYY-MM-DD HH:MM:SS" with no zone at all, and the
+ *  ISO strings JavaScript writes, with a Z or an offset. A zoneless stamp is
+ *  UTC and is read as UTC here; JavaScript alone would read it as local time.
+ *  Strict: any other shape is NaN, never a guess (WEBSITE_AFTER_HOURS E). */
+export function parseStamp(stamp) {
+  const text = String(stamp == null ? '' : stamp).trim();
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/.test(text)) {
+    return Date.parse(text.replace(' ', 'T') + 'Z');
+  }
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(text)) {
+    return Date.parse(text);
+  }
+  return NaN;
+}
+
+/** 'HH:MM' in Berlin for a stored timestamp, '' when it cannot be read. The
+ *  admin printed the UTC wall clock of D1's stamp: an order placed at 21:01 in
+ *  Hockenheim read 20:01 (03.12.2026). */
+export function berlinTime(stamp) {
+  const at = parseStamp(stamp);
+  return Number.isFinite(at) ? timeOf(at) : '';
 }
