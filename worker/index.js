@@ -23,6 +23,8 @@ import { dayOf, timeOf, instantOf } from './berlin.js';
 import { sendOrderNotification, sendCashOrderNotification, sendOrderCorrection, sendPaymentConflict } from './notify.js';
 import { runRetention } from './retention.js';
 import { recordOrder, getOrder } from './orders.js';
+import { admissible } from './admission.js';
+import { claim, refuseFenced, answerFromRow, payloadDigest, validCheckoutId } from './checkout.js';
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -241,10 +243,13 @@ async function createPayment(request, env, url) {
      the body may name the moment it is for. That is a wish, not a price: the
      worst a false one buys is a prepaid order for a time the restaurant can
      read in the message and answer. */
-  const ordering = orderingNow(await readSettings(env));
-  if (!ordering.open && !wantedAfterClosure(ordering.resumesAt, body.when)) {
-    return fail(503, 'ordering_closed', 'The restaurant is not taking orders right now.');
-  }
+  /* And the hours, the driver and tonight's extension, not only the switch
+     (WEBSITE_AFTER_HOURS): settings read fresh, one instant t0, decided before
+     the provider is asked for anything. No payment is started for an order the
+     restaurant is not open to cook. */
+  const admitted = admissible(await readSettings(env, { fresh: true }),
+                              { type: body && body.type, when: body ? body.when : null }, clockOf(env)());
+  if (!admitted.ok) return refusal(admitted);
 
   // The method decides the provider. The browser names a method it was
   // offered; it never names a provider, and it never names a price.
@@ -511,28 +516,156 @@ async function announceOrder(request, env, ctx) {
      ignoring it by design. The restaurant reads it and says no, as it would
      to a telephone call. What changes is that a closed kitchen is no longer
      told an order is real, and no longer has one in its books. */
-  /* Money already taken is the exception: a guest who paid before the switch
-     and hands the order over now is recorded against that payment, to be dealt
-     with by the counter, rather than leaving a payment with no order. Nothing
-     new is admitted while closed (DP-22-02). */
-  const ordering = orderingNow(await readSettings(env));
-  const closed = !ordering.open && !wantedAfterClosure(ordering.resumesAt, body && body.when);
-  if (closed && !(body && body.paymentId)) {
-    return fail(503, 'ordering_closed', 'The restaurant is not taking orders right now.');
-  }
+  /* And the HOURS apply here too (WEBSITE_AFTER_HOURS, 03.12.2026): an "as soon
+     as possible" order was recorded at 21:01 on a day that closes at 21:00,
+     because only the switch and the holiday were asked here. Now the server's
+     own reading of the week, the extension and the driver decides
+     (worker/admission.js), on settings read fresh, at one instant t0.
 
+     And since PO-21 the page opens WhatsApp only after this route said yes, so
+     the WhatsApp message above no longer goes first for a page that names its
+     checkout. Such a request is answered through its checkout claim
+     (worker/checkout.js): one outcome per checkout, however often it is asked.
+
+     Money already taken is the exception: a guest who paid and hands the order
+     over now is recorded against that payment, to be dealt with by the counter,
+     rather than leaving a payment with no order. Nothing new is admitted while
+     closed (DP-22-02); the paid one is marked as a late handover. */
+  /* A page that names its checkout is CLAIMED first; the settings, t0 and the
+     decision come after, and only for the holder (Agreed 6/7, WA11-03). */
+  if (body && body.checkoutId !== undefined && !body.paymentId) {
+    return announceUnderClaim(env, ctx, body, ip);
+  }
+  const settings = await readSettings(env, { fresh: true });
+  const t0 = clockOf(env)();
+  const verdict = admissible(settings, { type: body && body.type, when: body ? body.when : null }, t0);
+
+  if (body && body.paymentId) {
+    return finishAnnounce(env, ctx, await recordPaid(env, body, ip, !verdict.ok, t0));
+  }
+  // A page from before PO-21 names no checkout. Same gate, no claim.
+  if (!verdict.ok) return refusal(verdict);
   let stored;
   try {
-    stored = await recordOrder(env, body, ip, { recoveryOnly: closed });
+    stored = await recordOrder(env, body, ip, { admittedAt: t0 });
   } catch (err) {
-    if (err instanceof PricingError) return fail(400, err.code, err.message);
+    if (err instanceof PricingError) return refusal({ code: err.code, status: 400, message: err.message });
     throw err;
   }
   // Throttled. Not an error the guest should ever see or act on.
   if (!stored) return json({ recorded: false }, 202);
-  if (stored.closed) {
-    return fail(503, 'ordering_closed', 'The restaurant is not taking orders right now.');
+  return finishAnnounce(env, ctx, stored);
+}
+
+/** Paid recovery: unchanged contract. Recorded while open, or as a late
+ *  handover when not; never a second charge, never dropped. */
+async function recordPaid(env, body, ip, closed, t0) {
+  try {
+    return await recordOrder(env, body, ip, { recoveryOnly: closed, admittedAt: t0 });
+  } catch (err) {
+    if (err instanceof PricingError) return { pricingError: err };
+    throw err;
   }
+}
+
+/* An unpaid order from a page that names its checkout (PO-21, Agreed 6).
+   Claim first, before every gate; only the claim holder decides, and its
+   decision is written fenced on its token. */
+async function announceUnderClaim(env, ctx, body, ip) {
+  if (!validCheckoutId(body.checkoutId)) {
+    return refusal({ code: 'invalid_checkout', status: 400 });
+  }
+  const id = body.checkoutId;
+  const digest = await payloadDigest(body);
+  const held = await claim(env, id, digest);
+  if (!held.holder) {
+    const answer = await answerFromRow(env, held.row, digest);
+    // The same refusal, with the same next time it was told the first time.
+    if (answer.refused) return refusal({ code: answer.refused, next: answer.next });
+    return json(answer.body, answer.status);
+  }
+
+  /* Only the holder reads the settings, takes t0 and decides: a request that
+     waited for the claim past a closing instant decides at a t0 sampled after
+     it owns the checkout, never before (Agreed 7, WA11-03). */
+  const hooks = env.TEST_HOOKS || null;
+  if (hooks && hooks.afterClaim) await hooks.afterClaim({ id });
+  const settings = await readSettings(env, { fresh: true });
+  const t0 = clockOf(env)();
+  const verdict = admissible(settings, { type: body.type, when: body.when ?? null }, t0);
+  const decide = async (code, next = null) => {
+    if (hooks && hooks.beforeOutcome) await hooks.beforeOutcome({ id, code });
+    if (await refuseFenced(env, id, held.token, code, next)) return refusal({ code, next });
+    return json({ recorded: false, pending: true, reason: 'checkout_pending' }, 202);
+  };
+
+  if (!verdict.ok) return decide(verdict.code, verdict.next);
+
+  let stored;
+  try {
+    if (hooks && hooks.beforeOutcome) await hooks.beforeOutcome({ id, code: null });
+    stored = await recordOrder(env, body, ip, { admittedAt: t0, fence: { id, token: held.token } });
+  } catch (err) {
+    if (err instanceof PricingError) {
+      if (await refuseFenced(env, id, held.token, err.code)) {
+        return refusal({ code: err.code, status: 400, message: err.message });
+      }
+      return json({ recorded: false, pending: true, reason: 'checkout_pending' }, 202);
+    }
+    throw err;
+  }
+  if (!stored) {
+    if (await refuseFenced(env, id, held.token, 'throttled')) return refusal({ code: 'throttled' });
+    return json({ recorded: false, pending: true, reason: 'checkout_pending' }, 202);
+  }
+  if (stored.fenced) return json({ recorded: false, pending: true, reason: 'checkout_pending' }, 202);
+  // A failure after the order was written (tests inject one here): the guest's
+  // page reads it as unknown and asks again, and is answered from the claim.
+  if (hooks && hooks.afterOutcome) await hooks.afterOutcome({ id, stored });
+  return finishAnnounce(env, ctx, stored);
+}
+
+/* The refusals that are told to the guest as "not placed". Each is answered
+   BEFORE anything is written for this request (and, under a claim, only after
+   the claim recorded it). The page treats exactly these as definitive; any
+   other answer, a coded 500 included, is an unknown outcome (Agreed 6). */
+const REFUSAL_STATUS = {
+  ordering_closed_now: 409, outside_hours: 409, ordering_unavailable: 503, invalid_when: 400,
+  invalid_checkout: 400, throttled: 429
+};
+const REFUSAL_TEXT = {
+  ordering_closed_now: 'We are closed right now.',
+  outside_hours: 'We are not open at the time you chose.',
+  ordering_unavailable: 'Ordering is not available right now.',
+  invalid_when: 'The time you chose is not a valid time.',
+  invalid_checkout: 'Please reload the page.',
+  throttled: 'Too many orders from this connection. Please call us.'
+};
+export const DEFINITIVE_REFUSALS = Object.freeze([
+  ...Object.keys(REFUSAL_STATUS),
+  'bad_request', 'empty_cart', 'invalid_choice', 'invalid_request', 'invalid_type',
+  'pickup_only', 'postcode_not_listed', 'prices_unavailable', 'sold_out', 'too_large', 'too_many_items',
+  'unknown_item', 'zero_total'
+]);
+
+function refusal({ code, status, message, next = null }) {
+  return json({
+    recorded: false,
+    definitive: true,
+    error: { code, message: message || REFUSAL_TEXT[code] || 'This order was not placed.' },
+    next: next || null
+  }, status || REFUSAL_STATUS[code] || 400);
+}
+
+const clockOf = (env) => (env && typeof env.CLOCK === 'function' ? env.CLOCK : Date.now);
+
+async function finishAnnounce(env, ctx, stored) {
+  // Throttled. Not an error the guest should ever see or act on.
+  if (!stored) return json({ recorded: false }, 202);
+  if (stored.pricingError) {
+    return refusal({ code: stored.pricingError.code, status: 400, message: stored.pricingError.message });
+  }
+  if (stored.closed) return refusal({ code: 'ordering_closed_now' });
   /* A real payment handed over with an order it does not pay for. Nothing is
      stored as an order; the counter is told to resolve it with the guest, and
      never to ask for a second payment (DP-22-02). */

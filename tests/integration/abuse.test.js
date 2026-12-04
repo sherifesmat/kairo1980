@@ -549,8 +549,8 @@ test('a closed shop refuses a payment, however the request is made', async (t) =
 
   // A tab opened before the switch was thrown still has a live checkout in it.
   const res = await worker.fetch(post('/api/payments', BASKET), env, ctx());
-  assert.equal(res.status, 503);
-  assert.equal((await res.json()).error.code, 'ordering_closed');
+  assert.equal(res.status, 409);
+  assert.equal((await res.json()).error.code, 'ordering_closed_now');
 
   /* But a closure withholds a MOMENT, not the order. An order scheduled for
      after we reopen is an ordinary order and must go through — that is the
@@ -558,7 +558,8 @@ test('a closed shop refuses a payment, however the request is made', async (t) =
   const soon = await worker.fetch(post('/api/payments', {
     ...BASKET, when: { date: '2020-01-01', time: '12:00' }
   }), env, ctx());
-  assert.equal(soon.status, 503, 'a moment in the past is not "after we reopen"');
+  assert.equal(soon.status, 409, 'a moment in the past is not "after we reopen"');
+  assert.equal((await soon.json()).error.code, 'outside_hours');
 
   const later = await worker.fetch(post('/api/payments', {
     ...BASKET, when: { date: '2099-01-01', time: '19:00' }
@@ -592,13 +593,13 @@ test('a holiday refuses a payment too — COSTS MONEY', async (t) => {
   assert.equal(ordering.reason, 'holiday');
 
   const res = await worker.fetch(post('/api/payments', BASKET), env, ctx());
-  assert.equal(res.status, 503);
-  assert.equal((await res.json()).error.code, 'ordering_closed');
+  assert.equal(res.status, 409);
+  assert.equal((await res.json()).error.code, 'ordering_closed_now');
 
   const announced = await worker.fetch(post('/api/orders/announce', {
     ...BASKET, reference: 'ABC123'
   }), env, ctx());
-  assert.equal(announced.status, 503, 'and a cash order is not recorded either');
+  assert.equal(announced.status, 409, 'and a cash order is not recorded either');
 
   /* But the day we are back is an ordinary order, and the most valuable one on
      the site that fortnight. A holiday withholds a MOMENT, not the order. */
@@ -638,11 +639,12 @@ test('during a holiday an order for after reopening is recorded, and only that o
   };
 
   const asap = await announce({ time: 'So schnell wie möglich', when: null });
-  assert.equal(asap.status, 503, 'as soon as possible is a moment we are closed');
-  assert.equal(asap.body.error.code, 'ordering_closed');
+  assert.equal(asap.status, 409, 'as soon as possible is a moment we are closed');
+  assert.equal(asap.body.error.code, 'ordering_closed_now');
 
   const inside = await announce({ time: 'inside', when: { date: day(2), time: '19:00' } });
-  assert.equal(inside.status, 503, 'a slot inside the closure is still refused');
+  assert.equal(inside.status, 409, 'a slot inside the closure is still refused');
+  assert.equal(inside.body.error.code, 'outside_hours');
 
   const p = until.split('-');
   const shown = `${p[2]}.${p[1]}.${p[0]}, 19:00`;
@@ -1438,7 +1440,7 @@ test('an extension can be taken back before it lapses', async (t) => {
 });
 
 test('extending is behind the login', async (t) => {
-  const env = workerEnv(MENU, CREDS);
+  const env = workerEnv(MENU, CREDS, { alwaysOpen: false });
   const c = ctx();
   const paypal = fakePayPal({});
   t.after(() => paypal.restore());

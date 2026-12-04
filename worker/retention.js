@@ -110,6 +110,15 @@ export async function scrubExpiredIdentities(env) {
         AND order_id IN (SELECT id FROM orders WHERE details_purged_at IS NOT NULL)`
   ).run();
 
+  /* A checkout's outcome (migration 0010) holds a digest made from the guest's
+     details. It is needed only while a page may still ask again: a refused or
+     unresolved one goes after 30 days, an accepted one with its order's details. */
+  await env.DB.prepare(
+    `DELETE FROM checkout_attempts
+      WHERE (state <> 'accepted' AND claimed_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days'))
+         OR (state = 'accepted' AND order_id IN (SELECT id FROM orders WHERE details_purged_at IS NOT NULL))`
+  ).run();
+
   return {
     payments: payments.meta?.changes || 0,
     events: events.meta?.changes || 0,

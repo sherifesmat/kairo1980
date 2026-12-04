@@ -21,6 +21,7 @@
 import { quote, PricingError, checkRequestShape } from './pricing.js';
 import { newReference, moneyState, NO_CHARGE_SQL } from './payments/store.js';
 import { readPostcode, townsOf } from './site-data.js';
+import { HOLDS_CLAIM, acceptStatement } from './checkout.js';
 
 /* Ten announcements from one address in ten minutes is far beyond a person
    ordering dinner and far below anything a real guest could trip. Counting
@@ -392,7 +393,12 @@ async function correctOrder(env, stored, body, ip) {
  *          { closed: true }                          nothing new while closed,
  *          null                                      throttled
  */
-export async function recordOrder(env, body, ip, { recoveryOnly = false } = {}) {
+export async function recordOrder(env, body, ip, { recoveryOnly = false, fence = null, admittedAt = null } = {}) {
+  /* How this order came to be admitted (WEBSITE_AFTER_HOURS): at `admittedAt`
+     (t0) while open, or, when the restaurant is not open to new orders
+     (`recoveryOnly`), only as money already taken: a late handover. `fence` is
+     the checkout claim the insert must still hold (worker/checkout.js). */
+  const how = { fence, admittedAt: recoveryOnly ? null : admittedAt, late: recoveryOnly };
   checkRequestShape(body);
   const claimed = clip(body.paymentId, 64);
   const identity = orderIdentity(body);
@@ -406,7 +412,9 @@ export async function recordOrder(env, body, ip, { recoveryOnly = false } = {}) 
      - no money (failed, cancelled, refunded) or an id that is not a payment: a
        claim, stored to be paid on site and flagged, as before (R3-01, W01-05). */
   const payment = await paymentRow(env, claimed);
-  if (payment && LINKABLE.has(payment.status)) return handOverPaid(env, body, ip, payment, claimed, identity);
+  if (payment && LINKABLE.has(payment.status)) {
+    return handOverPaid(env, body, ip, payment, claimed, identity, how);
+  }
   if (payment && IN_FLIGHT.has(payment.status)) {
     return { paymentUnsettled: true, reference: payment.reference };
   }
@@ -423,6 +431,7 @@ export async function recordOrder(env, body, ip, { recoveryOnly = false } = {}) 
   if (claimed) {
     const already = await repeatAmong(env, await ordersUnder(env, claimed), body, identity);
     if (already && already.ambiguous) return { paymentConflict: true, reference: already.reference };
+    if (already && movesTimeWhileClosed(already, body, recoveryOnly)) return { closed: true };
     if (already) return correctOrder(env, already, body, ip);
   }
   if (manual) return { paymentConflict: true, reference: payment.reference, payment };
@@ -443,7 +452,14 @@ export async function recordOrder(env, body, ip, { recoveryOnly = false } = {}) 
   if (!priced.deliverable) {
     throw new PricingError('postcode_not_listed', 'Please choose your postcode and town from the list.');
   }
-  return insertOrder(env, body, priced, null, claimed, identity);
+  return insertOrder(env, body, priced, null, claimed, identity, how);
+}
+
+/* After hours a correction may still fix how to reach the guest or a note on an
+   order already taken, but it may not move WHEN: that would be a new moment
+   asked of a kitchen that is not taking orders (WEBSITE_AFTER_HOURS B.4). */
+function movesTimeWhileClosed(stored, body, recoveryOnly) {
+  return recoveryOnly && (clip(body.time, 120) || null) !== (stored.requested_time || null);
 }
 
 /* Real money handed over with an order.
@@ -457,12 +473,13 @@ export async function recordOrder(env, body, ip, { recoveryOnly = false } = {}) 
    or a snapshot that does not add up. Nothing is stored, the payment keeps its
    reference and status, the counter is told once, and a person resolves it.
    It is never turned into an order to be paid on site. DP-22-02, DP-23-01. */
-async function handOverPaid(env, body, ip, payment, claimed, identity) {
+async function handOverPaid(env, body, ip, payment, claimed, identity, how) {
   const conflict = { paymentConflict: true, reference: payment.reference, payment };
   const rows = await ordersUnder(env, payment.id);
   const linked = rows.filter((row) => row.payment_id === payment.id);
   if (linked.length) {
     const already = await repeatAmong(env, linked, body, identity);
+    if (already && !already.ambiguous && movesTimeWhileClosed(already, body, how.late)) return { closed: true };
     return already && !already.ambiguous ? correctOrder(env, already, body, ip) : conflict;
   }
   // An order claimed under this id while the money was not in. It is not linked
@@ -476,10 +493,10 @@ async function handOverPaid(env, body, ip, payment, claimed, identity) {
      told to ask; nothing half-filled is stored (DP-25-02). A replay of an order
      already stored is answered above and is never held to this. */
   if (!contactGiven(body)) return { detailsNeeded: true, reference: payment.reference };
-  return insertOrder(env, body, asPaid(payment), payment, claimed, identity);
+  return insertOrder(env, body, asPaid(payment), payment, claimed, identity, how);
 }
 
-async function insertOrder(env, body, priced, payment, claimed, identity) {
+async function insertOrder(env, body, priced, payment, claimed, identity, how = {}) {
   const insert = async (link) => {
     const id = crypto.randomUUID();
     const reference = link ? link.reference : newReference();
@@ -487,19 +504,21 @@ async function insertOrder(env, body, priced, payment, claimed, identity) {
     /* A linked order is written only while the payment still stands as it was
        read: the same status family and the same amount, checked in the same
        statement. A payment refunded or failed in between writes nothing. */
-    const result = await env.DB.prepare(
+    const fence = how.fence;
+    const statement = env.DB.prepare(
       `INSERT INTO orders (id, reference, payment_id, order_type, business,
          pay_method, postcode, lines, subtotal, discount, fee, total, currency,
          requested_time, customer_name, customer_phone, customer_address,
          customer_company, notes, claimed_payment_id, payment_check,
-         order_identity, created_at, town)
+         order_identity, created_at, town, admitted_at, late_handover)
        SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,'EUR',?13,?14,?15,?16,?17,?18,
-              ?19,?20,?21, datetime('now'), ?22
-        WHERE (?3 IS NULL AND (?19 IS NULL OR NOT EXISTS (
+              ?19,?20,?21, datetime('now'), ?22, ?26, ?27
+        WHERE ((?3 IS NULL AND (?19 IS NULL OR NOT EXISTS (
                 SELECT 1 FROM payments WHERE id = ?19 AND NOT ${NO_CHARGE_SQL})))
            OR (?3 IS NOT NULL AND EXISTS (
                 SELECT 1 FROM payments WHERE id = ?3 AND amount = ?23
-                   AND status IN ('captured', 'pending')))`
+                   AND status IN ('captured', 'pending'))))
+          AND (?24 IS NULL OR ${HOLDS_CLAIM})`
     ).bind(
       id, reference, link ? link.id : null,
       body.type === 'pickup' ? 'pickup' : 'delivery',
@@ -518,8 +537,25 @@ async function insertOrder(env, body, priced, payment, claimed, identity) {
       unverified ? 'unverified' : null,
       identity,
       priced.destination ? priced.destination.town : null,
-      link ? link.amount : null
-    ).run();
+      link ? link.amount : null,
+      fence ? fence.id : null,
+      fence ? fence.token : null,
+      how.admittedAt ? new Date(how.admittedAt).toISOString() : null,
+      how.late ? 1 : 0
+    );
+    /* With a checkout claim the order and the claim's outcome are ONE
+       transaction: the order is written only while this request holds the
+       claim, and the claim is accepted only if the order was written. */
+    let result;
+    if (fence) {
+      const [wrote, accepted] = await env.DB.batch([statement, acceptStatement(env, fence.id, fence.token, id)]);
+      if (Number(wrote?.meta?.changes || 0) === 0 || Number(accepted?.meta?.changes || 0) === 0) {
+        return { fenced: true };
+      }
+      result = wrote;
+    } else {
+      result = await statement.run();
+    }
     if (Number(result?.meta?.changes || 0) === 0) return null;
     /* A captured payment was announced the moment the money arrived, and
        announcing it again would buzz the phone twice for one dinner. Every
@@ -537,6 +573,7 @@ async function insertOrder(env, body, priced, payment, claimed, identity) {
 
   try {
     const stored = await insert(payment);
+    if (stored && stored.fenced) return { fenced: true };
     if (stored) return stored;
     /* Nothing was written: the payment changed between the read and the write.
        Money that arrived (or may yet) beside a claim is never answered with an

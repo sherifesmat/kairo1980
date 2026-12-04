@@ -477,13 +477,24 @@ test('a paid order handed over while the restaurant is closed is still recorded;
   await closeOrdering(env, { reason: 'demand', minutes: 60 });
 
   const cash = await call(env, c, '/api/orders/announce', { ...GUEST, ...OFTERSHEIM });
-  assert.equal(cash.body.error.code, 'ordering_closed');
+  assert.equal(cash.body.error.code, 'ordering_closed_now');
   const claim = await call(env, c, '/api/orders/announce', { ...GUEST, ...OFTERSHEIM, paymentId: 'made-up' });
-  assert.equal(claim.body.error.code, 'ordering_closed', 'a made-up payment id admits nothing');
+  assert.equal(claim.body.error.code, 'ordering_closed_now', 'a made-up payment id admits nothing');
 
   const handed = await call(env, c, '/api/orders/announce', { ...GUEST, ...OFTERSHEIM, paymentId: payment.id });
   assert.equal(handed.body.reference, payment.reference);
   assert.equal(rows(env, 'orders').length, 1);
+  // Recorded for the counter, and marked: it came in while not open (WEBSITE_AFTER_HOURS, Agreed 8).
+  assert.equal(rows(env, 'orders')[0].late_handover, 1);
+  assert.equal(rows(env, 'orders')[0].admitted_at, null);
+
+  /* After hours a correction may not move WHEN (WEBSITE_AFTER_HOURS B.4): that
+     is a new moment asked of a kitchen not taking orders. */
+  const moved = await call(env, c, '/api/orders/announce',
+    { ...GUEST, ...OFTERSHEIM, time: 'Morgen 19:00', paymentId: payment.id });
+  assert.equal(moved.body.error.code, 'ordering_closed_now');
+  assert.equal(rows(env, 'orders').length, 1);
+  assert.equal(rows(env, 'orders')[0].requested_time, GUEST.time ?? null, 'the time is as it was');
 });
 
 test('an old order\'s identity is exactly what it was, so its replay is still found', () => {

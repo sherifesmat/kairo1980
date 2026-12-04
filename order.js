@@ -282,8 +282,22 @@
       when: 'Wunschtermin', asap: 'So schnell wie möglich', scheduled: 'Für später planen',
       dateLabel: 'Datum', timeLabel: 'Uhrzeit',
       closedNote: 'Wir haben gerade geschlossen. Sie können trotzdem vorbestellen — wählen Sie einen Wunschtermin, wir bestätigen ihn im Chat.',
-      warnClosedAsap: 'Wir sind gerade geschlossen, „so schnell wie möglich“ heißt daher: zur nächsten Öffnung ({next}).',
-      warnOutsideHours: 'Zu diesem Termin haben wir geschlossen. Senden Sie die Bestellung trotzdem — wir schlagen im Chat eine passende Zeit vor.',
+      warnClosedAsap: 'Wir sind gerade geschlossen. Bitte wählen Sie einen Termin, zum Beispiel {next}.',
+      coSending: 'Ihre Bestellung wird gesendet …',
+      coClosedTitle: 'Wir haben gerade geschlossen',
+      coClosedText: 'Ihre Bestellung wurde nicht aufgegeben. Ihr Warenkorb bleibt erhalten.',
+      coNextText: 'Nächstmöglicher Termin: {next}.',
+      coPickNext: 'Für {next} bestellen',
+      coNotPlacedTitle: 'Bestellung nicht aufgegeben',
+      coNotPlacedText: 'Ihre Bestellung wurde nicht aufgegeben. Ihr Warenkorb bleibt erhalten.',
+      coUnknownTitle: 'Wir konnten Ihre Bestellung noch nicht bestätigen',
+      coUnknownText: 'Bitte nicht noch einmal bestellen. Wir prüfen, ob sie angekommen ist.',
+      coCallUs: 'Wenn das so bleibt, rufen Sie uns bitte an:',
+      coCheckAgain: 'Erneut prüfen',
+      coBack: 'Zurück zum Warenkorb',
+      coNoStorageText: 'Ihr Browser lässt diese Seite gerade nichts speichern, deshalb haben wir nichts gesendet. Bitte versuchen Sie es in einem normalen (nicht privaten) Fenster erneut oder rufen Sie uns an:',
+      coThrottledText: 'Gerade kommen zu viele Bestellungen von Ihrem Anschluss. Bitte rufen Sie uns an:',
+      warnOutsideHours: 'Zu diesem Termin haben wir geschlossen. Bitte wählen Sie eine Zeit innerhalb der Öffnungszeiten.',
       warnLeadTime: 'Für Firmenbestellungen brauchen wir mindestens {h} Stunden Vorlauf. Wir prüfen den Termin und bestätigen ihn im Chat.',
       warnPastTime: 'Dieser Termin liegt in der Vergangenheit.',
       notes: 'Anmerkung', notesPh: 'Allergien, Klingel, Etage …',
@@ -477,8 +491,22 @@
       when: 'Preferred time', asap: 'As soon as possible', scheduled: 'Schedule for later',
       dateLabel: 'Date', timeLabel: 'Time',
       closedNote: 'We are closed right now. You can still pre-order — pick a preferred time and we will confirm it in the chat.',
-      warnClosedAsap: 'We are currently closed, so "as soon as possible" means at our next opening ({next}).',
-      warnOutsideHours: 'We are closed at that time. Send the order anyway — we will suggest a suitable time in the chat.',
+      warnClosedAsap: 'We are closed right now. Please choose a time, for example {next}.',
+      coSending: 'Sending your order …',
+      coClosedTitle: 'We are closed right now',
+      coClosedText: 'Your order was not placed. Your basket is kept.',
+      coNextText: 'Next possible time: {next}.',
+      coPickNext: 'Order for {next}',
+      coNotPlacedTitle: 'Order not placed',
+      coNotPlacedText: 'Your order was not placed. Your basket is kept.',
+      coUnknownTitle: 'We could not confirm your order yet',
+      coUnknownText: 'Please do not order again. We are checking whether it arrived.',
+      coCallUs: 'If this does not change, please call us:',
+      coCheckAgain: 'Check again',
+      coBack: 'Back to the basket',
+      coNoStorageText: 'Your browser is not letting this page save anything right now, so nothing was sent. Please try again in a normal (not private) window, or call us:',
+      coThrottledText: 'Too many orders are arriving from your connection right now. Please call us:',
+      warnOutsideHours: 'We are closed at that time. Please choose a time within our opening hours.',
       warnLeadTime: 'Corporate orders need at least {h} hours lead time. We will check the time and confirm it in the chat.',
       warnPastTime: 'That time is in the past.',
       notes: 'Note', notesPh: 'Allergies, doorbell, floor …',
@@ -663,8 +691,22 @@
       when: 'الموعد المطلوب', asap: 'في أقرب وقت', scheduled: 'حدد موعد بعدين',
       dateLabel: 'التاريخ', timeLabel: 'الساعة',
       closedNote: 'إحنا مقفولين دلوقتي، بس تقدر تطلب مقدماً — اختار الموعد اللي يناسبك وهنأكده لك في الشات.',
-      warnClosedAsap: 'إحنا مقفولين دلوقتي، يعني «في أقرب وقت» معناها أول ما نفتح ({next}).',
-      warnOutsideHours: 'الموعد ده إحنا مقفولين فيه. ابعت الطلب برضه — وهنقترح عليك وقت مناسب في الشات.',
+      warnClosedAsap: 'إحنا مقفولين دلوقتي. من فضلك اختار ميعاد، مثلاً {next}.',
+      coSending: 'بنبعت طلبك …',
+      coClosedTitle: 'إحنا مقفولين دلوقتي',
+      coClosedText: 'طلبك ما اتبعتش. السلة بتاعتك لسه موجودة.',
+      coNextText: 'أقرب ميعاد ممكن: {next}.',
+      coPickNext: 'اطلب لـ {next}',
+      coNotPlacedTitle: 'الطلب ما اتبعتش',
+      coNotPlacedText: 'طلبك ما اتبعتش. السلة بتاعتك لسه موجودة.',
+      coUnknownTitle: 'لسه ما قدرناش نأكد طلبك',
+      coUnknownText: 'من فضلك ما تطلبش تاني. بنشوف الطلب وصل ولا لأ.',
+      coCallUs: 'لو فضل كده، كلمنا من فضلك:',
+      coCheckAgain: 'اتأكد تاني',
+      coBack: 'ارجع للسلة',
+      coNoStorageText: 'المتصفح مش سايب الصفحة دي تحفظ حاجة دلوقتي، علشان كده ما بعتناش حاجة. جرّب تاني في نافذة عادية (مش خاصة) أو كلمنا:',
+      coThrottledText: 'فيه طلبات كتير جاية من نفس الاتصال دلوقتي. كلمنا من فضلك:',
+      warnOutsideHours: 'الموعد ده إحنا مقفولين فيه. من فضلك اختار وقت في مواعيد الشغل.',
       warnLeadTime: 'طلبات الشركات محتاجة {h} ساعات تحضير على الأقل. هنشوف الموعد ونأكده لك في الشات.',
       warnPastTime: 'الموعد ده عدّى خلاص.',
       notes: 'ملاحظات', notesPh: 'حساسية، الجرس، الدور …',
@@ -953,7 +995,7 @@
     if (from === null) return false;
     var hit = false;
     deliverySlotsFor(key, from).forEach(function (s) {
-      if (minutes >= hhmm(s.from) && minutes <= hhmm(s.to)) hit = true;
+      if (minutes >= hhmm(s.from) && minutes < hhmm(s.to)) hit = true;
     });
     /* Somebody who stays late to keep serving is also there to drive. The
        shift's START still applies — an extension at the end of the evening is
@@ -1011,7 +1053,7 @@
   function shiftFor(iso, minutes) {
     if (pickupOnly()) return null;
     var today = deliveryShiftToday();
-    if (today && stamp(iso, minutes) <= today.untilStamp) return today.from;
+    if (today && stamp(iso, minutes) < today.untilStamp) return today.from;
     return deliveryFrom();
   }
 
@@ -1043,7 +1085,7 @@
     if (!key) return null;
     var hit = null;
     slotsFor(key).forEach(function (s) {
-      if (minutes >= hhmm(s.from) && minutes <= hhmm(s.to)) hit = s;
+      if (minutes >= hhmm(s.from) && minutes < hhmm(s.to)) hit = s;
     });
     /* An extended evening is a real window for everything that asks "can this
        be served" — the basket, the badge, the delivery check — and for nothing
@@ -1089,7 +1131,7 @@
     var ext = extensionWindow();
     if (!ext) return false;
     var at = stamp(iso, minutes);
-    return at >= ext.fromStamp && at <= ext.untilStamp;
+    return at >= ext.fromStamp && at < ext.untilStamp;
   }
 
   function openAt(iso, minutes) {
@@ -1850,6 +1892,8 @@
        cannot be added by any of them, including a button left on screen from
        before the kitchen flipped it. */
     if (qty > 0 && (!lineOf(id) || lineSoldOut(id))) return;
+    // A basket being placed is not changed until the server has answered.
+    if (heldCheckout) { if (els.panel && els.panel.hidden) openPanel(); return; }
     if (qty <= 0) delete cart[id];
     else cart[id] = Math.min(qty, 99);
     saveCart();
@@ -3043,6 +3087,7 @@
 
   function paintPanel() {
     if (!els.body || els.panel.hidden) return;
+    if (heldCheckout) { drawHeld(); return; }
     var L = t();
     els.heading.textContent = L.cart;
 
@@ -3576,6 +3621,11 @@
   function submitOrder(e) {
     e.preventDefault();
 
+    /* An order whose outcome is not known yet holds every send: it is asked
+       again, never sent a second time beside itself (Agreed 6). */
+    var held = readCheckout();
+    if (held) { sendCheckout(held, null); return; }
+
     /* Refused only for a moment we have already said we cannot cook in. A
        time chosen after we reopen is an ordinary order and goes through. */
     if (orderingBlocksChoice()) { renderOrdering(); paintWhen(); return; }
@@ -3639,7 +3689,7 @@
   function loadPay(done) {
     if (window.KairoPay) { done(true); return; }
     var script = document.createElement('script');
-    script.src = 'pay.js?v=po15-5';
+    script.src = 'pay.js?v=po21-1';
     script.onload = function () { done(!!window.KairoPay); };
     script.onerror = function () { done(false); };
     document.head.appendChild(script);
@@ -3764,6 +3814,15 @@
     /* The server priced another total, or this page is too old to say which one
        it showed. Nothing was charged, and the old figure is not offered again,
        neither online nor to pay on arrival: the page is reloaded (DP-22-03). */
+    /* The restaurant is not open to this order (WEBSITE_AFTER_HOURS). Nothing
+       was charged, and "send it and pay on arrival" is not offered: it would
+       be the same refused order by another road. */
+    if (info.code === 'ordering_closed_now' || info.code === 'outside_hours' ||
+        info.code === 'ordering_unavailable' || info.code === 'invalid_when') {
+      pending = null;
+      checkoutRefused(info.code, null);
+      return;
+    }
     if (info.code === 'total_changed' || info.code === 'reload_required' ||
         info.code === 'postcode_not_listed') {
       paymentReload(info.code === 'total_changed' ? L.payTotalChanged : L.payReloadText);
@@ -4033,23 +4092,32 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         keepalive: true,   // survives the tab going to WhatsApp
-        body: JSON.stringify({
-          items: paidFor ? paidFor.items : cart,
-          type: paidFor ? paidFor.type : data.type,
-          business: paidFor ? !!paidFor.business : !!data.business,
-          postcode: paidFor ? paidFor.postcode : data.plz,
-          town: paidFor ? paidFor.town : (data.town || null),
-          time: data.time,
-          when: data.when || null,
-          name: data.name,
-          phone: data.phone,
-          address: data.address,
-          company: data.company,
-          notes: data.notes,
-          paymentId: payment && payment.id ? payment.id : null
-        })
+        body: JSON.stringify(announceBody(data, payment))
       }).catch(function () { return null; /* the chat is still the route */ });
     } catch (e) { return null; /* never let this reach the guest */ }
+  }
+
+  /* The order as the server is told it. A paid order is handed over as it was
+     paid for; anything else is the basket as it is now, copied, so a checkout
+     frozen from it does not move when the basket does. */
+  function announceBody(data, payment) {
+    var paidFor = (payment && payment.order && payment.order.items) ? payment.order
+      : (payment && pending && pending.order);
+    return {
+      items: paidFor ? paidFor.items : cloneCart(),
+      type: paidFor ? paidFor.type : data.type,
+      business: paidFor ? !!paidFor.business : !!data.business,
+      postcode: paidFor ? paidFor.postcode : data.plz,
+      town: paidFor ? paidFor.town : (data.town || null),
+      time: data.time,
+      when: data.when || null,
+      name: data.name,
+      phone: data.phone,
+      address: data.address,
+      company: data.company,
+      notes: data.notes,
+      paymentId: payment && payment.id ? payment.id : null
+    };
   }
 
   /* What the server said about the order, said to the guest. The chat has
@@ -4125,16 +4193,259 @@
     box.insertBefore(note, box.children[2] || null);
   }
 
-  function handOver(payment, recovered) {
+  /* --- placing an unpaid order: the server first (PO-21) --------------------
+     KBOSS loop WEBSITE_AFTER_HOURS, Agreed 3 and 6. On 03.12.2026 a tab opened
+     before closing sent an "as soon as possible" order at 21:01, and WhatsApp
+     opened before the server could say no. Now a new unpaid order reaches the
+     restaurant's WhatsApp ONLY after the server has accepted it:
+
+       1. the hours are asked again at the moment of sending, not when the
+          panel was drawn;
+       2. a blank tab is opened inside the click (the popup rule), the order is
+          sent once with its checkout id, and the tab is pointed at WhatsApp
+          only on `recorded: true`. Without a tab, the WhatsApp button is drawn
+          only after acceptance;
+       3. three outcomes, never more: ACCEPTED -> WhatsApp; a DEFINITIVE
+          refusal (only the codes below, with `definitive: true`) -> "not
+          placed", the basket kept; anything else -> UNKNOWN: the order is
+          frozen, the same id and payload are asked again, and nothing new can
+          be sent until it is resolved. "Not placed" is never said about an
+          order that may exist.
+
+     The list is the server's DEFINITIVE_REFUSALS (worker/index.js); a test
+     holds the two equal. */
+  var DEFINITIVE_REFUSALS = [
+    'ordering_closed_now', 'outside_hours', 'ordering_unavailable', 'invalid_when',
+    'invalid_checkout', 'throttled',
+    'bad_request', 'empty_cart', 'invalid_choice', 'invalid_request', 'invalid_type',
+    'pickup_only', 'postcode_not_listed', 'prices_unavailable', 'sold_out', 'too_large', 'too_many_items',
+    'unknown_item', 'zero_total'
+  ];
+  var CHECKOUT_KEY = 'kairo.checkout.v1';
+  var CHECKOUT_POLL_MS = 5000;
+  var CHECKOUT_POLL_FOR_MS = 90000;
+  var CHECKOUT_TIMEOUT_MS = 8000;
+  var checkoutBusy = false;
+  /* The checkout in flight, held in memory as well as in sessionStorage: the
+     lock and the polling must not depend on storage working (WA11-01). */
+  var heldCheckout = null;
+  var heldState = null;          // 'sending' | 'unknown'
+
+  function newCheckoutId() {
+    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* older browser */ }
+    var b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    var h = Array.prototype.map.call(b, function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+
+  // Kept for this tab only, and across a reload of it: an unknown outcome is
+  // resumed, never forgotten into a second order.
+  function readCheckout() {
+    if (heldCheckout) return heldCheckout;
+    try {
+      var c = JSON.parse(sessionStorage.getItem(CHECKOUT_KEY) || 'null');
+      return c && c.id && c.body && c.data && c.message ? c : null;
+    } catch (e) { return null; }
+  }
+  /* True only when the checkout survives a reload. A checkout that cannot be
+     kept is never sent: after a lost answer and a reload, its id would be gone
+     and the same basket could go again under a new one (WA13-01). */
+  function saveCheckout(c) {
+    try {
+      sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify(c));
+      return JSON.parse(sessionStorage.getItem(CHECKOUT_KEY) || 'null').id === c.id;
+    } catch (e) { return false; }
+  }
+  function clearCheckout() {
+    heldCheckout = null;
+    heldState = null;
+    try { sessionStorage.removeItem(CHECKOUT_KEY); } catch (e) { /* private mode */ }
+  }
+
+  // Can this order type be served at this very moment? Same end-exclusive
+  // windows the server reads (worker/admission.js).
+  function servableNow(type) {
+    var now = berlinNow();
+    if (!now) return true;
+    return type === 'delivery' ? deliversAt(now.iso, now.minutes) : openAt(now.iso, now.minutes);
+  }
+
+  function nextLabel(next) {
+    if (!next || !next.date || !next.time) return '';
+    var p = String(next.date).split('-');
+    return (next.date === todayISO() ? '' : p[2] + '.' + p[1] + '. ') + next.time;
+  }
+
+  function placeUnpaid() {
+    var data = pending.data;
+    // (1) The hours as they are NOW. A panel drawn at 20:50 is not asked.
+    if (!data.when && !servableNow(data.type)) {
+      var n = nextOpening();
+      pending = null;
+      checkoutRefused('ordering_closed_now', n ? { date: n.iso, time: n.from } : null);
+      return;
+    }
+    /* (2) The checkout, written down before anything leaves this page. The
+       message is written NOW, from the basket being sent, and kept with the
+       checkout: what WhatsApp carries after acceptance is exactly what the
+       server accepted (WA11-01). If this tab cannot keep it, nothing is sent
+       (WA13-01): the basket stays, and the guest is told to call or try again. */
+    var body = announceBody(data, null);
+    var message = buildMessage(data, null);
+    var fitted = fitForWhatsApp(data, null, message);
+    var checkout = { id: newCheckoutId(), data: data, firstAt: Date.now(),
+                     message: message, url: fitted.url, shortened: fitted.shortened };
+    body.checkoutId = checkout.id;
+    checkout.body = body;
+    if (!saveCheckout(checkout)) {
+      pending = null;
+      checkoutRefused('storage_unavailable', null);
+      return;
+    }
+    heldCheckout = checkout;
+    // (3) The tab, while the click still counts. Blank until accepted.
+    var tab = null;
+    try { tab = window.open('', '_blank'); } catch (e) { tab = null; }
+    if (tab) {
+      try { tab.opener = null; } catch (e) { /* cross-origin */ }
+      try { tab.document.title = 'KAIRO 1980'; tab.document.body.textContent = t().coSending; } catch (e) { /* ignore */ }
+    }
+    sendCheckout(checkout, tab);
+  }
+
+  function sendCheckout(checkout, tab) {
+    if (checkoutBusy) return;
+    checkoutBusy = true;
+    heldCheckout = checkout;
+    checkoutScreen('sending');
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, CHECKOUT_TIMEOUT_MS);
+    var done = function (answer) {
+      clearTimeout(timer);
+      checkoutBusy = false;
+      checkoutOutcome(checkout, tab, answer);
+    };
+    try {
+      fetch('/api/orders/announce', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(checkout.body),
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function (res) {
+        return res.json().catch(function () { return null; })
+          .then(function (b) { return { status: res.status, ok: res.ok, body: b }; });
+      }).then(done, function () { done(null); });
+    } catch (e) { done(null); }
+  }
+
+  /* Exported for the tests through the page: the one classification. */
+  function classifyAnswer(answer) {
+    var b = answer && answer.body;
+    if (answer && answer.status === 200 && b && b.recorded === true && b.reference) return 'accepted';
+    if (answer && b && b.definitive === true && b.recorded === false && b.error &&
+        DEFINITIVE_REFUSALS.indexOf(b.error.code) >= 0 &&
+        [400, 409, 429, 503].indexOf(answer.status) >= 0) return 'refused';
+    return 'unknown';
+  }
+
+  function checkoutOutcome(checkout, tab, answer) {
+    var kind = classifyAnswer(answer);
+    if (kind === 'accepted') {
+      clearCheckout();
+      pending = { data: checkout.data, outside: false, token: ++checkouts };
+      handOver(null, false, { reference: answer.body.reference, tab: tab,
+                              message: checkout.message, url: checkout.url, shortened: checkout.shortened });
+      return;
+    }
+    if (tab) { try { tab.close(); } catch (e) { /* already gone */ } }
+    if (kind === 'refused') {
+      clearCheckout();
+      pending = null;
+      checkoutRefused(answer.body.error.code, answer.body.next || null);
+      return;
+    }
+    // Unknown: frozen, asked again with the same id and payload.
+    checkoutScreen('unknown');
+    if (Date.now() - checkout.firstAt < CHECKOUT_POLL_FOR_MS) {
+      setTimeout(function () {
+        var still = readCheckout();
+        if (still && still.id === checkout.id) sendCheckout(still, null);
+      }, CHECKOUT_POLL_MS);
+    }
+  }
+
+  function checkoutScreen(kind) {
+    heldState = kind;
+    if (els.panel && els.panel.hidden) { openPanel(); return; }   // openPanel draws it
+    drawHeld();
+  }
+
+  /* While a checkout is held the drawer shows only its state: no basket, no
+     form, nothing to edit or send. Every repaint (reopening the drawer, a
+     language switch, a settings refresh) comes back here (WA11-01). */
+  function drawHeld() {
+    var L = t();
+    var kind = heldState || 'sending';
+    var phone = '+' + CFG.whatsapp.number;
+    els.heading.textContent = L.cart;
+    els.body.innerHTML = kind === 'sending'
+      ? '<div class="cart-sent is-request" data-checkout-state="sending">' +
+          '<p class="cart-empty-hint">' + escapeHtml(L.coSending) + '</p></div>'
+      : '<div class="cart-sent is-request" data-checkout-state="unknown">' +
+          '<div class="cart-sent-mark" aria-hidden="true">!</div>' +
+          '<h3>' + escapeHtml(L.coUnknownTitle) + '</h3>' +
+          '<p>' + escapeHtml(L.coUnknownText) + '</p>' +
+          '<button type="button" class="cart-send" data-checkout="again">' + escapeHtml(L.coCheckAgain) + '</button>' +
+          '<p class="cart-empty-hint">' + escapeHtml(L.coCallUs) +
+            ' <a href="tel:' + escapeHtml(phone) + '">' + escapeHtml(phone) + '</a></p>' +
+        '</div>';
+  }
+
+  function checkoutRefused(code, next) {
+    var L = t();
+    var closed = code === 'ordering_closed_now' || code === 'outside_hours';
+    var label = nextLabel(next);
+    if (els.panel && els.panel.hidden) openPanel();
+    els.body.innerHTML =
+      '<div class="cart-sent is-request" data-checkout-state="refused" data-code="' + escapeHtml(code) + '">' +
+        '<div class="cart-sent-mark" aria-hidden="true">!</div>' +
+        '<h3>' + escapeHtml(closed ? L.coClosedTitle : L.coNotPlacedTitle) + '</h3>' +
+        '<p>' + escapeHtml(closed ? L.coClosedText : L.coNotPlacedText) + '</p>' +
+        (code === 'throttled' || code === 'storage_unavailable' ? '<p data-checkout-call>' +
+          escapeHtml(code === 'throttled' ? L.coThrottledText : L.coNoStorageText) +
+          ' <a href="tel:+' + escapeHtml(CFG.whatsapp.number) + '">+' + escapeHtml(CFG.whatsapp.number) + '</a></p>' : '') +
+        (closed && label ? '<p>' + escapeHtml(fill(L.coNextText, { next: label })) + '</p>' +
+          '<button type="button" class="cart-send" data-checkout="pick" data-date="' + escapeHtml(next.date) +
+            '" data-time="' + escapeHtml(next.time) + '">' + escapeHtml(fill(L.coPickNext, { next: label })) + '</button>'
+          : '') +
+        '<button type="button" class="cart-reset" data-checkout="back">' + escapeHtml(L.coBack) + '</button>' +
+      '</div>';
+  }
+
+  // A checkout left unresolved by a reload is resumed, never dropped.
+  function resumeCheckout() {
+    var held = readCheckout();
+    if (held) { heldCheckout = held; sendCheckout(held, null); }
+  }
+
+  function handOver(payment, recovered, accepted) {
     if (!pending) return;
     var L = t();
     var data = pending.data;
     var outside = pending.outside;
     var paid = !!(payment && payment.status === 'captured');
 
+    /* A new unpaid order goes to the server FIRST, and comes back here only
+       once accepted (PO-21). A paid order keeps its own road: the money is
+       taken and must never be held up. */
+    if (!payment && !outside && !accepted) { placeUnpaid(); return; }
+
     /* An out-of-area enquiry is a question, not an order: there is no agreed
-       price and nothing to cook, so it is not recorded as one. */
-    var announced = outside ? null : announceOrder(data, payment);
+       price and nothing to cook, so it is not recorded as one. An accepted
+       order is recorded already. */
+    var announced = outside || accepted ? null : announceOrder(data, payment);
 
     /* A wa.me link carries the whole order in its query string, and a very
        large order can outgrow what a browser or a mobile OS will follow —
@@ -4143,8 +4454,9 @@
 
        Three complete orders, never a cut-off one. Whichever is used, the full
        text is what copyOrder() puts on the clipboard and what the QR encodes. */
-    var message = buildMessage(data, payment);
-    var fitted = fitForWhatsApp(data, payment, message);
+    var message = accepted ? accepted.message : buildMessage(data, payment);
+    var fitted = accepted ? { url: accepted.url, shortened: accepted.shortened }
+      : fitForWhatsApp(data, payment, message);
     var url = fitted.url;
     lastOrder = { url: url, text: message, shortened: fitted.shortened };
 
@@ -4173,8 +4485,13 @@
        nothing here: the target is wa.me, and the guest is one tap from a link
        carrying rel="noopener" anyway. */
     var opened = null;
-    try { opened = window.open(url, '_blank'); } catch (e) { opened = null; }
-    if (opened) { try { opened.opener = null; } catch (e) { /* cross-origin */ } }
+    if (accepted) {
+      // The tab opened in the click, blank until the server said yes.
+      if (accepted.tab) { try { accepted.tab.location.href = url; opened = accepted.tab; } catch (e) { opened = null; } }
+    } else {
+      try { opened = window.open(url, '_blank'); } catch (e) { opened = null; }
+      if (opened) { try { opened.opener = null; } catch (e) { /* cross-origin */ } }
+    }
     var blocked = !opened;
 
     var title = outside ? L.sentTitleRequest : (paid ? L.payPaidTitle : L.sentTitle);
@@ -4472,6 +4789,22 @@
           else fetch(to, { method: 'POST', keepalive: true, credentials: 'same-origin' });
         } catch (err) { /* the link must open regardless */ }
         // Deliberately no return: the link still navigates.
+      }
+
+      var co = e.target.closest('[data-checkout]');
+      if (co) {
+        var act = co.getAttribute('data-checkout');
+        if (act === 'again') { var held = readCheckout(); if (held) sendCheckout(held, null); else paintPanel(); return; }
+        if (act === 'pick') {
+          // The guest chose the time offered; nothing is chosen for them.
+          form.when = 'scheduled';
+          draft.fDate = co.getAttribute('data-date');
+          draft.fTime = co.getAttribute('data-time');
+          rememberForm();
+          paintPanel();
+          return;
+        }
+        if (act === 'back') { paintPanel(); return; }
       }
 
       var payact = e.target.closest('[data-payact]');
@@ -5084,6 +5417,7 @@
       // A payment that was taken but never handed over must not be lost
       // because the guest refreshed at the wrong moment.
       recoverPayment();
+      resumeCheckout();
     }
 
     // Language switch repaints everything that carries generated text.
