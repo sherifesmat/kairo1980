@@ -29,6 +29,9 @@ CREATE TABLE IF NOT EXISTS checkout_attempts (
   claimed_at   TEXT NOT NULL,
   decided_at   TEXT,
   outcome_code TEXT,
+  -- The next possible time offered with a refusal ({"date","time"} as JSON, or null), so
+  -- a retry after a lost answer is told the same alternative (WA11-03).
+  outcome_next TEXT,
   order_id     TEXT,
   CHECK ((state = 'accepted') = (order_id IS NOT NULL)),
   CHECK ((state = 'refused') = (outcome_code IS NOT NULL))

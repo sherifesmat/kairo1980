@@ -137,3 +137,82 @@ test('a definitive refusal keeps the basket, and the next time is offered, not c
   await expect(page.locator('#fDate')).toHaveValue('2099-01-02');
   await expect(page.locator('#fTime')).toHaveValue('16:00');
 });
+
+/* WA11-01: while the outcome is unknown the basket is locked everywhere, not
+   only on the first screen, and WhatsApp carries what the server accepted. */
+test('an unknown checkout cannot be edited: close, add from the menu, reopen; WhatsApp carries the sent basket', async ({ page }) => {
+  await captureWhatsApp(page);
+  let answer = 'abort';
+  const announced = [];
+  await page.route('**/api/orders/announce', (route) => {
+    announced.push(route.request().postDataJSON());
+    if (answer === 'abort') return route.abort();
+    return route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ recorded: true, reference: 'AH21L1' }) });
+  });
+  const close = await nearClosing(page, -120);
+  await page.clock.install({ time: close });
+  await basket(page);                                   // 2 × Hummus
+  await page.locator('#cartSend').click();
+  await expect(page.locator('[data-checkout-state="unknown"]')).toBeVisible();
+
+  await page.locator('#cartClose').click();
+  await expect(page.locator('#cartPanel')).toBeHidden();
+  const row = page.locator('.mitem[data-item="hummus"]');
+  await row.scrollIntoViewIfNeeded();
+  await row.locator('[data-act="inc"]').click();        // tries to make it 3
+  // The tap does not change the basket; it shows the held checkout instead.
+  await expect(page.locator('[data-checkout-state="unknown"]')).toBeVisible();
+  await page.locator('#cartClose').click();
+  await page.locator('[data-lang="en"]').first().click();   // a repaint
+  await page.locator('#cartFab').click();
+  await expect(page.locator('[data-checkout-state="unknown"]')).toBeVisible();
+  await expect(page.locator('#cartPanel [data-act="inc"], #cartPanel [data-act="dec"], #cartSend')).toHaveCount(0);
+
+  answer = 'accept';
+  await page.locator('[data-checkout="again"]').click();
+  const link = page.locator('a.cart-send-wa');
+  await expect(link).toBeVisible();
+  const message = decodeURIComponent((await link.getAttribute('href')).split('?text=')[1]);
+  expect(message).toMatch(/2× Hummus/);
+  expect(message).not.toMatch(/3× Hummus/);
+  expect(new Set(announced.map((b) => b.checkoutId)).size).toBe(1);
+  expect(announced.every((b) => b.items.hummus === 2)).toBe(true);
+});
+
+test('when the tab cannot store the checkout, the lock and the retries still hold, and the guest is asked to stay', async ({ page }) => {
+  await page.addInitScript(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (this === window.sessionStorage) throw new DOMException('full', 'QuotaExceededError');
+      return set.call(this, k, v);
+    };
+  });
+  await captureWhatsApp(page);
+  let answer = 'abort';
+  const announced = [];
+  await page.route('**/api/orders/announce', (route) => {
+    announced.push(route.request().postDataJSON());
+    if (answer === 'abort') return route.abort();
+    return route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ recorded: true, reference: 'AH21S1' }) });
+  });
+  const close = await nearClosing(page, -120);
+  await page.clock.install({ time: close });
+  await basket(page);
+  await page.locator('#cartSend').click();
+  await expect(page.locator('[data-checkout-state="unknown"]')).toBeVisible();
+  await expect(page.locator('[data-checkout-volatile]')).toBeVisible();
+
+  const row = page.locator('.mitem[data-item="hummus"]');
+  await page.locator('#cartClose').click();
+  await row.locator('[data-act="inc"]').click();
+  await expect(page.locator('[data-checkout-state="unknown"]')).toBeVisible();
+
+  answer = 'accept';
+  await page.clock.fastForward(5000);                   // the in-memory poll asks again
+  await expect.poll(() => announced.length).toBe(2);
+  expect(announced[1]).toEqual(announced[0]);
+  await expect(page.locator('a.cart-send-wa')).toBeVisible();
+  expect(decodeURIComponent(await page.locator('a.cart-send-wa').getAttribute('href'))).toMatch(/2× Hummus/);
+});

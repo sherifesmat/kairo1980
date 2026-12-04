@@ -78,11 +78,11 @@ export async function claim(env, id, digest) {
 
 /** Record a refusal, if this request still holds the claim. True when it did:
  *  only then may the refusal be told to the guest as definitive. */
-export async function refuseFenced(env, id, token, code) {
+export async function refuseFenced(env, id, token, code, next = null) {
   const done = await env.DB.prepare(
-    `UPDATE checkout_attempts SET state = 'refused', outcome_code = ?3, decided_at = ${NOW}
+    `UPDATE checkout_attempts SET state = 'refused', outcome_code = ?3, outcome_next = ?4, decided_at = ${NOW}
       WHERE checkout_id = ?1 AND claim_token = ?2 AND state = 'pending'`
-  ).bind(id, token, code).run();
+  ).bind(id, token, code, next ? JSON.stringify(next) : null).run();
   return Number(done?.meta?.changes || 0) === 1;
 }
 
@@ -117,7 +117,11 @@ export async function answerFromRow(env, row, digest) {
   if (row.state === 'accepted') {
     return { status: 200, body: { recorded: true, reference: await referenceOf(env, row.order_id), replay: true } };
   }
-  if (row.state === 'refused') return { status: null, refused: row.outcome_code };
+  if (row.state === 'refused') {
+    let next = null;
+    try { next = row.outcome_next ? JSON.parse(row.outcome_next) : null; } catch { next = null; }
+    return { status: null, refused: row.outcome_code, next };
+  }
   return { status: 202, body: { recorded: false, pending: true, reason: 'checkout_pending' } };
 }
 

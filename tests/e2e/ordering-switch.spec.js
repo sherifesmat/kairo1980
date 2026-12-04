@@ -549,6 +549,21 @@ test('a shift set for later today withholds delivery the basket would have offer
 
 test('with no driver today, delivery is withheld and the order still goes',
   async ({ page }, testInfo) => {
+    /* The page's clock is today 12:00 in Berlin, inside the window opened
+       below, whatever hour the suite runs at. At 02:00 the basket started on
+       the scheduling tab with no date, and an unplaced moment is never
+       withheld, so the test failed at night while the site was right
+       (KBOSS WEBSITE_AFTER_HOURS, Round 11). */
+    const berlinNoon = () => {
+      const date = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+      for (const off of ['+01:00', '+02:00']) {
+        const t = Date.parse(`${date}T12:00:00${off}`);
+        const h = new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', hour12: false });
+        if (h.startsWith('12')) return t;
+      }
+      throw new Error('no Berlin noon');
+    };
+    await page.clock.install({ time: berlinNoon() });
     await page.goto('/');
     await requireDelivery(page, testInfo);
     const whatsapp = await captureWhatsApp(page);
@@ -607,6 +622,13 @@ test('with no driver today, delivery is withheld and the order still goes',
        counter still sends, which is the whole point of having a switch for
        this instead of closing the shop. */
     await fillContact(page, { name: 'Test Gast', phone: '+49 176 1234567' });
+    /* The page's clock is pinned; the server's is not, and it decides on its
+       own (PO-21). What this test holds is the PAGE: no driver withholds an
+       option, never the order. So the server's yes is given here; the server's
+       own admission is held by tests/integration/after-hours.test.js. */
+    await page.route('**/api/orders/announce', (route) => route.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify({ recorded: true, reference: 'ND0001' })
+    }));
     await page.locator('#cartSend').click();
     expect(await whatsapp()).toContain('wa.me');
     await expect(page.locator('.cart-sent')).toBeVisible();
@@ -807,6 +829,22 @@ test('a topping marked sold out is off the bowl, and only that topping', async (
 
 /* A drink that has run out is still listed as an extra — greyed, marked, and
    with nothing to tick — the way Lieferando shows it. The till refuses it too. */
+/** An open pickup moment from tomorrow on, as the served hours say. */
+async function openSlot(page) {
+  const { hours } = await (await page.request.get('/api/status')).json();
+  const KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  for (let i = 1; i <= 14; i++) {
+    const date = new Date(Date.now() + i * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    const day = hours.days[KEYS[(new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7]];
+    const w = day && !day.closed && (day.lunch || day.evening);
+    if (!w) continue;
+    const [h, m] = w[0].split(':').map(Number);
+    const t = h * 60 + m + 60;
+    return { date, time: `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` };
+  }
+  throw new Error('no open day within two weeks');
+}
+
 test('a sold-out drink is shown as sold out among the extras, and cannot be chosen', async ({ page }) => {
   await signIn(page);
   await goAdmin(page, '/admin/dishes');
@@ -836,9 +874,10 @@ test('a sold-out drink is shown as sold out among the extras, and cannot be chos
     const [soldH, openH] = await Promise.all([kola, orange].map((l) => l.evaluate((el) => el.getBoundingClientRect().height)));
     expect(Math.abs(soldH - openH)).toBeLessThanOrEqual(2);
 
-    // And the till says no, whatever a hand-built request claims.
+    // And the till says no, whatever a hand-built request claims. For a time
+    // the shop is open, so the hours are not what refuses it (PO-21).
     const res = await page.request.post('/api/orders/announce', {
-      data: { items: { 'hawawshy|getraenk=fritz-kola-0-33-l': 1 }, type: 'pickup' }
+      data: { items: { 'hawawshy|getraenk=fritz-kola-0-33-l': 1 }, type: 'pickup', when: await openSlot(page) }
     });
     expect(res.status()).toBe(400);
     expect((await res.json()).error.code).toBe('sold_out');

@@ -531,15 +531,17 @@ async function announceOrder(request, env, ctx) {
      over now is recorded against that payment, to be dealt with by the counter,
      rather than leaving a payment with no order. Nothing new is admitted while
      closed (DP-22-02); the paid one is marked as a late handover. */
+  /* A page that names its checkout is CLAIMED first; the settings, t0 and the
+     decision come after, and only for the holder (Agreed 6/7, WA11-03). */
+  if (body && body.checkoutId !== undefined && !body.paymentId) {
+    return announceUnderClaim(env, ctx, body, ip);
+  }
   const settings = await readSettings(env, { fresh: true });
   const t0 = clockOf(env)();
   const verdict = admissible(settings, { type: body && body.type, when: body ? body.when : null }, t0);
 
   if (body && body.paymentId) {
     return finishAnnounce(env, ctx, await recordPaid(env, body, ip, !verdict.ok, t0));
-  }
-  if (body && body.checkoutId !== undefined) {
-    return announceUnderClaim(env, ctx, body, ip, settings, t0, verdict);
   }
   // A page from before PO-21 names no checkout. Same gate, no claim.
   if (!verdict.ok) return refusal(verdict);
@@ -569,7 +571,7 @@ async function recordPaid(env, body, ip, closed, t0) {
 /* An unpaid order from a page that names its checkout (PO-21, Agreed 6).
    Claim first, before every gate; only the claim holder decides, and its
    decision is written fenced on its token. */
-async function announceUnderClaim(env, ctx, body, ip, settings, t0, verdict) {
+async function announceUnderClaim(env, ctx, body, ip) {
   if (!validCheckoutId(body.checkoutId)) {
     return refusal({ code: 'invalid_checkout', status: 400 });
   }
@@ -578,20 +580,26 @@ async function announceUnderClaim(env, ctx, body, ip, settings, t0, verdict) {
   const held = await claim(env, id, digest);
   if (!held.holder) {
     const answer = await answerFromRow(env, held.row, digest);
-    if (answer.refused) return refusal({ code: answer.refused });
+    // The same refusal, with the same next time it was told the first time.
+    if (answer.refused) return refusal({ code: answer.refused, next: answer.next });
     return json(answer.body, answer.status);
   }
 
-  /* The claim was taken after the settings were read. A request that waited
-     here past a closing instant still decides at its own t0 (Agreed 7). */
+  /* Only the holder reads the settings, takes t0 and decides: a request that
+     waited for the claim past a closing instant decides at a t0 sampled after
+     it owns the checkout, never before (Agreed 7, WA11-03). */
   const hooks = env.TEST_HOOKS || null;
-  const decide = async (code, extra = {}) => {
+  if (hooks && hooks.afterClaim) await hooks.afterClaim({ id });
+  const settings = await readSettings(env, { fresh: true });
+  const t0 = clockOf(env)();
+  const verdict = admissible(settings, { type: body.type, when: body.when ?? null }, t0);
+  const decide = async (code, next = null) => {
     if (hooks && hooks.beforeOutcome) await hooks.beforeOutcome({ id, code });
-    if (await refuseFenced(env, id, held.token, code)) return refusal({ code, ...extra });
+    if (await refuseFenced(env, id, held.token, code, next)) return refusal({ code, next });
     return json({ recorded: false, pending: true, reason: 'checkout_pending' }, 202);
   };
 
-  if (!verdict.ok) return decide(verdict.code, { next: verdict.next });
+  if (!verdict.ok) return decide(verdict.code, verdict.next);
 
   let stored;
   try {
@@ -636,7 +644,7 @@ const REFUSAL_TEXT = {
 export const DEFINITIVE_REFUSALS = Object.freeze([
   ...Object.keys(REFUSAL_STATUS),
   'bad_request', 'empty_cart', 'invalid_choice', 'invalid_request', 'invalid_type',
-  'postcode_not_listed', 'prices_unavailable', 'sold_out', 'too_large', 'too_many_items',
+  'pickup_only', 'postcode_not_listed', 'prices_unavailable', 'sold_out', 'too_large', 'too_many_items',
   'unknown_item', 'zero_total'
 ]);
 

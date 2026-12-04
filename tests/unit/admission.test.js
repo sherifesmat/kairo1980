@@ -151,6 +151,15 @@ test('the page treats exactly the server\'s definitive refusals as "not placed"'
   const codes = [...list[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
   assert.deepEqual([...codes].sort(), [...DEFINITIVE_REFUSALS].sort());
   for (const code of ADMISSION_REFUSALS) assert.ok(DEFINITIVE_REFUSALS.includes(code), code);
+  /* Every refusal pricing can raise is in the list, whichever quotes it was
+     written with. 'pickup_only' was not, and a page would have waited on
+     "not confirmed yet" for an order already refused (Round 11). */
+  for (const file of ['pricing.js', 'orders.js', 'index.js']) {
+    const src = readFileSync(new URL('../../worker/' + file, import.meta.url), 'utf8');
+    for (const m of src.matchAll(/new PricingError\(\s*['"]([a-z_]+)['"]/g)) {
+      assert.ok(DEFINITIVE_REFUSALS.includes(m[1]), `${file}: ${m[1]} is not definitive`);
+    }
+  }
 });
 
 test('admin times are Berlin\'s: 20:01:23 UTC in winter is 21:01, in summer 22:01', () => {

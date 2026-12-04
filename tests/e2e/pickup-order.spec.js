@@ -293,6 +293,8 @@ test('a throttled order is not placed: nothing recorded, no WhatsApp, the basket
   expect(response.body.definitive).toBe(true);
   expect(response.body.error.code).toBe('throttled');
   await expect(page.locator('[data-checkout-state="refused"]')).toHaveAttribute('data-code', 'throttled');
+  // The promised reason, and the number to call.
+  await expect(page.locator('[data-checkout-call] a[href^="tel:"]')).toBeVisible();
   expect(await page.evaluate(() => window.__waUrl)).toBeNull();
   void whatsapp;
 });

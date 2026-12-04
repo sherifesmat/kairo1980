@@ -301,3 +301,98 @@ test('the retention sweep drops a checkout\'s outcome with the guest\'s details,
   assert.equal(attempt(w, ID(13)), undefined);
   assert.equal(attempt(w, ID(14)), undefined);
 });
+
+/* --- WA11-02: a decision row of the wrong shape refuses, it does not reopen ------ */
+
+const FUTURE = '2099-01-01T00:00:00.000Z';
+const BAD_ROWS = {
+  ordering: { open: false, resumesAt: 'invalid' },
+  service_mode: 'takeaway',
+  shift: { from: '9pm', until: FUTURE },
+  extension: { until: 'soon' },
+  holiday: { from: 'tomorrow', until: '2099-01-02' }
+};
+
+for (const [key, value] of Object.entries(BAD_ROWS)) {
+  test(`valid JSON of the wrong shape in "${key}" refuses both routes, while open`, async (t) => {
+    const w = world(t, '18:00:00');
+    w.env.DB._raw.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, JSON.stringify(value));
+    const unpaid = await announce(w, { ...ORDER, checkoutId: ID(20) });
+    assert.equal(unpaid.status, 503);
+    assert.equal(unpaid.body.error.code, 'ordering_unavailable');
+    assert.equal(unpaid.body.definitive, true);
+    const pay = await worker.fetch(new Request(`${SITE}/api/payments`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...ORDER, method: 'paypal', expectedTotal: 2610 })
+    }), w.env, w.c);
+    assert.ok(pay.status >= 400, `payment creation refused (got ${pay.status})`);
+    await w.c.settled();
+    assert.equal(orders(w).length, 0);
+    assert.equal(providerCalls(w), 0);
+    assert.equal(notified(w), 0);
+  });
+}
+
+test('a well-formed closure that is simply over is not corrupt: the order is taken', async (t) => {
+  const w = world(t, '18:00:00');
+  w.env.DB._raw.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
+    .run('ordering', JSON.stringify({ open: false, reason: null, resumesAt: '2020-01-01T00:00:00.000Z', namedEnd: false }));
+  const res = await announce(w, { ...ORDER, checkoutId: ID(21) });
+  assert.equal(res.status, 200);
+});
+
+/* --- WA11-03: the claim comes before the decision; a refusal replays its next --- */
+
+test('a request held between its claim and its decision decides at a t0 taken after the claim', async (t) => {
+  const w = world(t, '20:59:59.900');
+  const hold = barrier();
+  w.env.TEST_HOOKS = { afterClaim: async () => { hold.reached(); await hold.gate; } };
+  const a = announce(w, { ...ORDER, checkoutId: ID(22) });
+  await hold.there;
+  assert.equal(attempt(w, ID(22)).state, 'pending', 'claimed before anything was decided');
+  w.clock.now = at('21:00:00.100');
+  hold.open();
+  const res = await a;
+  assert.equal(res.status, 409, 'decided after it owned the claim, at 21:00:00.100');
+  assert.equal(res.body.error.code, 'ordering_closed_now');
+  assert.equal(orders(w).length, 0);
+});
+
+test('a refusal whose answer was lost is told again with the same next time', async (t) => {
+  const w = world(t, '21:01:23');
+  const first = await announce(w, { ...ORDER, checkoutId: ID(23) });
+  assert.equal(first.status, 409);
+  assert.deepEqual(first.body.next, { date: '2026-12-04', time: '16:00' });
+  w.clock.now = at('21:30:00');
+  const again = await announce(w, { ...ORDER, checkoutId: ID(23) });
+  assert.equal(again.status, 409);
+  assert.equal(again.body.definitive, true);
+  assert.equal(again.body.error.code, 'ordering_closed_now');
+  assert.deepEqual(again.body.next, first.body.next);
+});
+
+/* Ruling (3) of Round 11: in pickup-only mode a delivery is refused by pricing
+   (invalid_type), and neither route writes an order or starts a payment. */
+test('pickup-only mode: a delivery is refused on both routes, with no order and no payment', async (t) => {
+  const w = world(t, '18:00:00');
+  const put = w.env.DB._raw.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
+  put.run('service_mode', JSON.stringify('pickup'));
+  put.run('pickup_hours', JSON.stringify({ days: DAYS, deliveryFrom: '' }));
+  const res = await announce(w, { ...ORDER, checkoutId: ID(30) });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error.code, 'pickup_only');
+  assert.equal(res.body.definitive, true);
+  assert.equal(attempt(w, ID(30)).state, 'refused');
+  const pay = await worker.fetch(new Request(`${SITE}/api/payments`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...ORDER, method: 'paypal', expectedTotal: 2610 })
+  }), w.env, w.c);
+  assert.ok(pay.status >= 400, `refused (got ${pay.status})`);
+  await w.c.settled();
+  assert.equal(orders(w).length, 0);
+  assert.equal(providerCalls(w), 0);
+  assert.equal(notified(w), 0);
+  // And the same basket for collection is taken.
+  const pickup = await announce(w, { ...ORDER, type: 'pickup', checkoutId: ID(31) });
+  assert.equal(pickup.status, 200);
+});
