@@ -295,7 +295,7 @@
       coCallUs: 'Wenn das so bleibt, rufen Sie uns bitte an:',
       coCheckAgain: 'Erneut prüfen',
       coBack: 'Zurück zum Warenkorb',
-      coKeepOpen: 'Bitte lassen Sie diese Seite geöffnet, bis die Bestellung bestätigt ist.',
+      coNoStorageText: 'Ihr Browser lässt diese Seite gerade nichts speichern, deshalb haben wir nichts gesendet. Bitte versuchen Sie es in einem normalen (nicht privaten) Fenster erneut oder rufen Sie uns an:',
       coThrottledText: 'Gerade kommen zu viele Bestellungen von Ihrem Anschluss. Bitte rufen Sie uns an:',
       warnOutsideHours: 'Zu diesem Termin haben wir geschlossen. Bitte wählen Sie eine Zeit innerhalb der Öffnungszeiten.',
       warnLeadTime: 'Für Firmenbestellungen brauchen wir mindestens {h} Stunden Vorlauf. Wir prüfen den Termin und bestätigen ihn im Chat.',
@@ -504,7 +504,7 @@
       coCallUs: 'If this does not change, please call us:',
       coCheckAgain: 'Check again',
       coBack: 'Back to the basket',
-      coKeepOpen: 'Please keep this page open until your order is confirmed.',
+      coNoStorageText: 'Your browser is not letting this page save anything right now, so nothing was sent. Please try again in a normal (not private) window, or call us:',
       coThrottledText: 'Too many orders are arriving from your connection right now. Please call us:',
       warnOutsideHours: 'We are closed at that time. Please choose a time within our opening hours.',
       warnLeadTime: 'Corporate orders need at least {h} hours lead time. We will check the time and confirm it in the chat.',
@@ -704,7 +704,7 @@
       coCallUs: 'لو فضل كده، كلمنا من فضلك:',
       coCheckAgain: 'اتأكد تاني',
       coBack: 'ارجع للسلة',
-      coKeepOpen: 'من فضلك سيب الصفحة دي مفتوحة لحد ما طلبك يتأكد.',
+      coNoStorageText: 'المتصفح مش سايب الصفحة دي تحفظ حاجة دلوقتي، علشان كده ما بعتناش حاجة. جرّب تاني في نافذة عادية (مش خاصة) أو كلمنا:',
       coThrottledText: 'فيه طلبات كتير جاية من نفس الاتصال دلوقتي. كلمنا من فضلك:',
       warnOutsideHours: 'الموعد ده إحنا مقفولين فيه. من فضلك اختار وقت في مواعيد الشغل.',
       warnLeadTime: 'طلبات الشركات محتاجة {h} ساعات تحضير على الأقل. هنشوف الموعد ونأكده لك في الشات.',
@@ -4249,10 +4249,9 @@
       return c && c.id && c.body && c.data && c.message ? c : null;
     } catch (e) { return null; }
   }
-  /* True only when the checkout survives a reload. When it cannot be kept
-     (storage full, blocked, private mode), the tab itself holds it and the
-     guest is asked not to leave while it is unresolved: a reload would lose
-     the only copy of the checkout id. */
+  /* True only when the checkout survives a reload. A checkout that cannot be
+     kept is never sent: after a lost answer and a reload, its id would be gone
+     and the same basket could go again under a new one (WA13-01). */
   function saveCheckout(c) {
     try {
       sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify(c));
@@ -4262,14 +4261,7 @@
   function clearCheckout() {
     heldCheckout = null;
     heldState = null;
-    window.removeEventListener('beforeunload', keepUnresolved);
     try { sessionStorage.removeItem(CHECKOUT_KEY); } catch (e) { /* private mode */ }
-  }
-  function keepUnresolved(e) { e.preventDefault(); e.returnValue = ''; return ''; }
-  function holdCheckout(c) {
-    heldCheckout = c;
-    c.volatile = !saveCheckout(c);
-    if (c.volatile) window.addEventListener('beforeunload', keepUnresolved);
   }
 
   // Can this order type be served at this very moment? Same end-exclusive
@@ -4295,24 +4287,31 @@
       checkoutRefused('ordering_closed_now', n ? { date: n.iso, time: n.from } : null);
       return;
     }
-    // (2) The tab, while the click still counts. Blank until accepted.
-    var tab = null;
-    try { tab = window.open('', '_blank'); } catch (e) { tab = null; }
-    if (tab) {
-      try { tab.opener = null; } catch (e) { /* cross-origin */ }
-      try { tab.document.title = 'KAIRO 1980'; tab.document.body.textContent = t().coSending; } catch (e) { /* ignore */ }
-    }
+    /* (2) The checkout, written down before anything leaves this page. The
+       message is written NOW, from the basket being sent, and kept with the
+       checkout: what WhatsApp carries after acceptance is exactly what the
+       server accepted (WA11-01). If this tab cannot keep it, nothing is sent
+       (WA13-01): the basket stays, and the guest is told to call or try again. */
     var body = announceBody(data, null);
-    /* The message is written NOW, from the basket being sent, and kept with
-       the checkout: what WhatsApp carries after acceptance is exactly what the
-       server accepted, whatever happens to the basket meanwhile (WA11-01). */
     var message = buildMessage(data, null);
     var fitted = fitForWhatsApp(data, null, message);
     var checkout = { id: newCheckoutId(), data: data, firstAt: Date.now(),
                      message: message, url: fitted.url, shortened: fitted.shortened };
     body.checkoutId = checkout.id;
     checkout.body = body;
-    holdCheckout(checkout);
+    if (!saveCheckout(checkout)) {
+      pending = null;
+      checkoutRefused('storage_unavailable', null);
+      return;
+    }
+    heldCheckout = checkout;
+    // (3) The tab, while the click still counts. Blank until accepted.
+    var tab = null;
+    try { tab = window.open('', '_blank'); } catch (e) { tab = null; }
+    if (tab) {
+      try { tab.opener = null; } catch (e) { /* cross-origin */ }
+      try { tab.document.title = 'KAIRO 1980'; tab.document.body.textContent = t().coSending; } catch (e) { /* ignore */ }
+    }
     sendCheckout(checkout, tab);
   }
 
@@ -4390,7 +4389,6 @@
     var L = t();
     var kind = heldState || 'sending';
     var phone = '+' + CFG.whatsapp.number;
-    var volatile = heldCheckout && heldCheckout.volatile;
     els.heading.textContent = L.cart;
     els.body.innerHTML = kind === 'sending'
       ? '<div class="cart-sent is-request" data-checkout-state="sending">' +
@@ -4402,7 +4400,6 @@
           '<button type="button" class="cart-send" data-checkout="again">' + escapeHtml(L.coCheckAgain) + '</button>' +
           '<p class="cart-empty-hint">' + escapeHtml(L.coCallUs) +
             ' <a href="tel:' + escapeHtml(phone) + '">' + escapeHtml(phone) + '</a></p>' +
-          (volatile ? '<p class="cart-blocked" data-checkout-volatile>' + escapeHtml(L.coKeepOpen) + '</p>' : '') +
         '</div>';
   }
 
@@ -4416,7 +4413,8 @@
         '<div class="cart-sent-mark" aria-hidden="true">!</div>' +
         '<h3>' + escapeHtml(closed ? L.coClosedTitle : L.coNotPlacedTitle) + '</h3>' +
         '<p>' + escapeHtml(closed ? L.coClosedText : L.coNotPlacedText) + '</p>' +
-        (code === 'throttled' ? '<p data-checkout-call>' + escapeHtml(L.coThrottledText) +
+        (code === 'throttled' || code === 'storage_unavailable' ? '<p data-checkout-call>' +
+          escapeHtml(code === 'throttled' ? L.coThrottledText : L.coNoStorageText) +
           ' <a href="tel:+' + escapeHtml(CFG.whatsapp.number) + '">+' + escapeHtml(CFG.whatsapp.number) + '</a></p>' : '') +
         (closed && label ? '<p>' + escapeHtml(fill(L.coNextText, { next: label })) + '</p>' +
           '<button type="button" class="cart-send" data-checkout="pick" data-date="' + escapeHtml(next.date) +

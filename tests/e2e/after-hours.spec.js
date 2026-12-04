@@ -180,39 +180,52 @@ test('an unknown checkout cannot be edited: close, add from the menu, reopen; Wh
   expect(announced.every((b) => b.items.hummus === 2)).toBe(true);
 });
 
-test('when the tab cannot store the checkout, the lock and the retries still hold, and the guest is asked to stay', async ({ page }) => {
+/* WA13-01: a checkout this tab cannot keep is never sent. Its id would not
+   survive a reload, and after a lost answer the same basket could go again
+   under a new one. Refused before dispatch, basket kept; sent once storage works. */
+test('when the tab cannot store the checkout nothing is sent, a reload sends nothing, and it goes once storage works', async ({ page }) => {
   await page.addInitScript(() => {
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, v) {
-      if (this === window.sessionStorage) throw new DOMException('full', 'QuotaExceededError');
+      if (this === window.sessionStorage && localStorage.getItem('test.failSession') === '1') {
+        throw new DOMException('full', 'QuotaExceededError');
+      }
       return set.call(this, k, v);
     };
   });
   await captureWhatsApp(page);
-  let answer = 'abort';
   const announced = [];
   await page.route('**/api/orders/announce', (route) => {
     announced.push(route.request().postDataJSON());
-    if (answer === 'abort') return route.abort();
     return route.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify({ recorded: true, reference: 'AH21S1' }) });
   });
   const close = await nearClosing(page, -120);
   await page.clock.install({ time: close });
   await basket(page);
+  await page.evaluate(() => localStorage.setItem('test.failSession', '1'));
+
   await page.locator('#cartSend').click();
-  await expect(page.locator('[data-checkout-state="unknown"]')).toBeVisible();
-  await expect(page.locator('[data-checkout-volatile]')).toBeVisible();
+  const refused = page.locator('[data-checkout-state="refused"]');
+  await expect(refused).toHaveAttribute('data-code', 'storage_unavailable');
+  await expect(page.locator('[data-checkout-call] a[href^="tel:"]')).toBeVisible();
+  expect(announced.length, 'nothing dispatched').toBe(0);
+  expect(await page.evaluate(() => window.__opened)).toBe(0);
+  expect(await page.evaluate(() => window.__waUrl)).toBeNull();
 
-  const row = page.locator('.mitem[data-item="hummus"]');
-  await page.locator('#cartClose').click();
-  await row.locator('[data-act="inc"]').click();
-  await expect(page.locator('[data-checkout-state="unknown"]')).toBeVisible();
+  // A reload resumes nothing and sends nothing; the basket is still there.
+  await page.reload();
+  await page.clock.fastForward(10000);
+  expect(announced.length).toBe(0);
+  await expect(page.locator('#cartFab')).toBeVisible();
 
-  answer = 'accept';
-  await page.clock.fastForward(5000);                   // the in-memory poll asks again
-  await expect.poll(() => announced.length).toBe(2);
-  expect(announced[1]).toEqual(announced[0]);
-  await expect(page.locator('a.cart-send-wa')).toBeVisible();
-  expect(decodeURIComponent(await page.locator('a.cart-send-wa').getAttribute('href'))).toMatch(/2× Hummus/);
+  // Storage works again: the same basket goes, once.
+  await page.evaluate(() => localStorage.removeItem('test.failSession'));
+  await openBasket(page);
+  await choosePickup(page);
+  await fillContact(page);   // the form was kept in the storage that failed
+  await page.locator('#cartSend').click();
+  await expect.poll(() => announced.length).toBe(1);
+  expect(announced[0].items.hummus).toBe(2);
+  await expect.poll(() => page.evaluate(() => window.__waUrl)).not.toBeNull();
 });
