@@ -13,7 +13,7 @@
      - and the one that costs money: ordering resumes and something,
        somewhere, is still holding the closed state. */
 
-import { berlinDate } from './berlin-dates.js';
+import { firstOpenDate } from './berlin-dates.js';
 import { test, expect } from '@playwright/test';
 import { addItem, openBasket, choosePickup, chooseDelivery, fillContact, captureWhatsApp, requireDelivery } from './helpers.js';
 import { resetOrderRate, reportedOrders, observeAnnounce, centsOf, euro } from './fixtures.js';
@@ -226,15 +226,23 @@ test('@gate an order scheduled past the closure goes through untouched', async (
   await openBasket(page);
   await choosePickup(page);
 
-  // "As soon as possible" is a moment we are closed: the basket withholds it.
+  /* "As soon as possible" is a moment we are closed: the basket withholds it.
+     Chosen here, not assumed. Outside opening hours the basket opens on
+     "plan for later" with the next opening already filled in — a moment after
+     this closure, so the button is rightly enabled — and the gate failed every
+     evening after 22:00 and every Monday while the site was right. */
+  await page.locator('[data-when="asap"]').click();
   await expect(page.locator('#cartSend')).toBeDisabled();
 
-  /* Pick a moment after we reopen: two days out on BERLIN's calendar. The
-     closure is Berlin's and ends today or, after 23:30, tomorrow; "tomorrow" on
-     the browser's clock fell inside it every night between 23:30 and 01:00
-     Berlin on a UTC machine (DP-26-03; tests/unit/berlin-dates.test.js checks
-     the choice at every instant of those nights). */
-  const later = berlinDate(Date.now(), 2);
+  /* Pick a moment after we reopen: at least two days out on BERLIN's calendar,
+     on a day the shipped week opens at 19:00. The closure is Berlin's and ends
+     today or, after 23:30, tomorrow; "tomorrow" on the browser's clock fell
+     inside it every night between 23:30 and 01:00 Berlin on a UTC machine
+     (DP-26-03; tests/unit/berlin-dates.test.js checks the choice at every
+     instant of those nights). And the server refuses a closed day (PO-21), so
+     "two days out" alone failed every Saturday, two days before a Monday. */
+  const week = await page.evaluate(() => window.KAIRO_CONFIG.hours.days);
+  const later = firstOpenDate(Date.now(), 2, week, '19:00');
   await page.locator('[data-when="scheduled"]').click();
   await page.fill('#fDate', later);
   await page.fill('#fTime', '19:00');

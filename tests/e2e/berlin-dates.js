@@ -23,3 +23,20 @@ export function closureEndDay(at, untilTime) {
   const hm = new Date(at).toLocaleTimeString('en-GB', { timeZone: 'Europe/Berlin', hour12: false }).slice(0, 5);
   return hm < untilTime ? berlinDate(at, 0) : berlinDate(at, 1);
 }
+
+/* The first Berlin date at least `days` after the Berlin date of `at` on which
+   the week `week` (config.js `hours.days`) is open at `time`. A scheduled order
+   on a closed day is refused by the server (PO-21), so "two days out" alone is
+   wrong once a week: on Saturday it lands on Monday. */
+export function firstOpenDate(at, days, week, time) {
+  const keys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  for (let k = days; k < days + 7; k++) {
+    const iso = berlinDate(at, k);
+    const day = week[keys[new Date(iso + 'T12:00:00Z').getUTCDay()]];
+    if (!day || day.closed) continue;
+    const open = [day.lunch, day.evening].filter(Boolean)
+      .some(([from, to]) => from <= time && time < to);
+    if (open) return iso;
+  }
+  throw new Error(`no day open at ${time} in the week after ${berlinDate(at, days)}`);
+}

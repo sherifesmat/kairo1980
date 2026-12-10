@@ -113,9 +113,14 @@ test('a scheduled moment: future, real, inside a window, outside a holiday', asy
   }
 });
 
-test('a closure set by the owner: refused until it ends, taken after it', async () => {
-  const s = await settingsOf({ ...LIVE, ordering: { open: false, resumesAt: '2026-12-04T17:00:00.000Z' } });
+test('a closure set by the owner: refused until it ends, taken after it', async (t) => {
   const now = winter('2026-12-03', '18:00:00');
+  /* Read at the test's own moment. readSettings drops a closure whose end has
+     passed on the real clock — rightly — so from 04.12.2026 18:00 this test
+     read an open shop and failed on every run, blocking every deploy. */
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const s = await settingsOf({ ...LIVE, ordering: { open: false, resumesAt: '2026-12-04T17:00:00.000Z' } });
+  t.mock.timers.reset();
   assert.equal(admissible(s, asap(), now).code, 'ordering_closed_now');
   assert.equal(admissible(s, { type: 'delivery', when: { date: '2026-12-04', time: '17:30' } }, now).code,
     'outside_hours', 'still inside the closure');

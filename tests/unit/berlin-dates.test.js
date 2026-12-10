@@ -8,7 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { berlinDate, closureEndDay } from '../e2e/berlin-dates.js';
+import { berlinDate, closureEndDay, firstOpenDate } from '../e2e/berlin-dates.js';
 
 // The old fixture: tomorrow on a UTC+0 browser clock.
 const oldChoice = (at) => new Date(at + 86400000).toISOString().slice(0, 10);
@@ -44,4 +44,23 @@ test('a Berlin date is Berlin\'s across midnight and both clock changes', () => 
   assert.equal(berlinDate(Date.parse('2026-03-29T00:30:00Z'), 2), '2026-03-31');
   assert.equal(berlinDate(Date.parse('2026-10-25T00:30:00Z'), 2), '2026-10-27');
   assert.equal(berlinDate(Date.parse('2026-12-31T23:30:00Z'), 1), '2027-01-02');
+});
+
+test('the gate\'s order day is never a closed day, and never before the closure ends', () => {
+  const week = {
+    mon: { closed: true }, tue: { closed: false, lunch: ['16:00', '22:00'] },
+    wed: { closed: false, lunch: ['16:00', '22:00'] }, thu: { closed: false, lunch: ['16:00', '22:00'] },
+    fri: { closed: false, lunch: ['16:00', '22:00'] }, sat: { closed: false, lunch: ['16:00', '22:00'] },
+    sun: { closed: false, lunch: ['16:00', '22:00'] }
+  };
+  // Saturday 12.12.2026, 23:45 Berlin: two days out is Monday, which is shut.
+  const saturdayNight = Date.parse('2026-12-12T22:45:00Z');
+  assert.equal(berlinDate(saturdayNight, 2), '2026-12-14');
+  assert.equal(firstOpenDate(saturdayNight, 2, week, '19:00'), '2026-12-15');
+  // Every hour of a fortnight: open on that day at 19:00, and after the closure.
+  for (let at = Date.parse('2026-12-07T00:00:00Z'); at < Date.parse('2026-12-21T00:00:00Z'); at += 3600000) {
+    const iso = firstOpenDate(at, 2, week, '19:00');
+    assert.notEqual(new Date(iso + 'T12:00:00Z').getUTCDay(), 1, iso);
+    assert.ok(iso > closureEndDay(at, '23:30'), iso);
+  }
 });
