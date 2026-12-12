@@ -57,5 +57,6 @@ test('one batch on D1 answers the clock and every list', async () => {
   assert.deepEqual(body.payments.map((p) => [p.id, p.orders, p.conflict.count]),
     [['p1', [{ reference: 'ORD001', link: 'claimed', cancelled: false }], 1]]);
   assert.deepEqual(body.conflictsWithoutPayment.map((c) => c.reference), ['GUEST1']);
-  assert.deepEqual(body.attempts, [{ at: iso, outcome: 'refused', code: 'sold_out' }]);
+  assert.deepEqual(body.attempts, [{ at: iso, outcome: 'refused', code: 'sold_out',
+    expiresAt: new Date(Date.parse(iso) + 30 * 86400000).toISOString() }]);
 });
