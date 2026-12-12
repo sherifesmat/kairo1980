@@ -280,6 +280,18 @@ test('an attempt is kept from its claim, exactly as the nightly sweep deletes it
   assert.equal(env.DB._raw.prepare('SELECT COUNT(*) AS n FROM checkout_attempts').get().n, 1);
 });
 
+test('each attempt says when this site forgets it: thirty days after its claim, not its decision', async () => {
+  const env = world();
+  const claimed = ago(29 * DAY);
+  attempt(env, 'refused', claimed, { decided: ago(DAY), code: 'sold_out' });
+  const open = ago(2 * DAY);
+  attempt(env, 'pending', open);
+  const { body } = await read(env);
+  const ends = (iso) => new Date(Date.parse(iso) + 30 * DAY).toISOString();
+  assert.deepEqual(Object.fromEntries(body.attempts.map((a) => [a.outcome, a.expiresAt])),
+    { refused: ends(claimed), unresolved: ends(open) });
+});
+
 test('the cap is taken after choosing: ordinary orders never push evidence out', async () => {
   const env = world();
   const orphan = payment(env, { created_at: ago(80 * DAY), updated_at: ago(80 * DAY) });
@@ -310,7 +322,7 @@ test('exactly these keys, and nothing that names a guest or a provider', async (
   assert.deepEqual(keys(row.orders[0]), ['cancelled', 'link', 'reference']);
   assert.deepEqual(keys(row.conflict), ['alerted', 'count', 'detectedAt']);
   assert.deepEqual(keys(body.conflictsWithoutPayment[0]), ['alerted', 'detectedAt', 'id', 'reference']);
-  assert.deepEqual(keys(body.attempts[0]), ['at', 'code', 'outcome']);
+  assert.deepEqual(keys(body.attempts[0]), ['at', 'code', 'expiresAt', 'outcome']);
   assert.equal(row.failureCode, 'other');
   assert.doesNotMatch(JSON.stringify(body), /secret|68766|SOME_PROVIDER_CODE|paypal/i);
 });

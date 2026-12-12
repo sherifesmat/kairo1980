@@ -112,11 +112,14 @@ const LOOSE_CONFLICTS = `
 /* A refusal happened when it was decided. A claim still pending past its lease has no
    known outcome: that is not a refusal, and not proof its holder stopped. How long either
    is KEPT runs from the claim, as retention.js deletes it, so a decision made late does not
-   outlive its own checkout here: these are the attempts still retained, not every refusal. */
+   outlive its own checkout here: these are the attempts still retained, not every refusal.
+   `expires_at` is that end, so a reader who keeps the answer forgets each one when this
+   site does; the claim's own time and the checkout's id are not sent. */
 const ATTEMPTS = `
-  SELECT t.at, t.state, t.code FROM (
+  SELECT t.at, t.state, t.code, t.expires_at FROM (
     SELECT CASE state WHEN 'refused' THEN ${at('decided_at')} ELSE ${at('claimed_at')} END AS at,
-           state, outcome_code AS code, checkout_id
+           state, outcome_code AS code, checkout_id,
+           ${at(`claimed_at, '+${ATTEMPT_DAYS} days'`)} AS expires_at
       FROM checkout_attempts
      WHERE ${at('claimed_at')} >= ${at(`'now', '-${ATTEMPT_DAYS} days'`)}
        AND (state = 'refused'
@@ -217,7 +220,8 @@ export async function readEvidence(db, { from, to, startsAt, endsAt }, refusals)
     attempts: attempts.slice(0, EVIDENCE_CAP).map((a) => ({
       at: a.at,
       outcome: a.state === 'refused' ? 'refused' : 'unresolved',
-      code: a.state === 'refused' ? (known.has(a.code) ? a.code : 'other') : null
+      code: a.state === 'refused' ? (known.has(a.code) ? a.code : 'other') : null,
+      expiresAt: a.expires_at
     }))
   };
 }
