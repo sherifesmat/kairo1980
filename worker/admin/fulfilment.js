@@ -38,7 +38,7 @@ export function fromOurOwnPage(request, url) {
 /* The state each action needs. The same conditions are enforced again by the database
    (`an_event_names_a_transition_that_holds`); asking them here as well is what turns a
    stale request into "nothing inserted" instead of an error. */
-const NEEDS = {
+export const NEEDS = {
   confirm: 'cancelled_at IS NULL AND fulfilment_source IS NULL',
   retract: 'fulfilment_source IS NOT NULL',
   cancel: 'cancelled_at IS NULL AND fulfilment_source IS NULL',
@@ -53,9 +53,11 @@ export const DB_NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
  *  (PO-17 asks for its exact type and placing time), each with its own bound value. The
  *  event's time is the database's, never the Worker's (KBOSS R48 (4) O1/O4). A reason is
  *  kept only while the guest's details are: on an order whose details were swept, the
- *  cancellation is recorded and its free text is not (KBOSS R48 (5) O1). */
+ *  cancellation is recorded and its free text is not (KBOSS R48 (5) O1).
+ *  `command` names a command from KBOSS: then the event is written only with that command's
+ *  own receipt for this very order and revision beside it (PRODUCT round 40, B). */
 export function transitionStatement(db, {
-  id, revision, action, source, reason = null, operation = null, also = []
+  id, revision, action, source, reason = null, operation = null, command = null, also = []
 }) {
   const needs = NEEDS[action];
   if (!needs) throw new Error(`unknown order action: ${action}`);
@@ -63,15 +65,18 @@ export function transitionStatement(db, {
     if (!/^[a-z_]+$/.test(column)) throw new Error(`not a column: ${column}`);
     return ` AND ${column} = ?${7 + i}`;
   }).join('');
+  const receipt = command === null ? '' : ` AND EXISTS (SELECT 1 FROM order_commands c
+        WHERE c.command_id = ?${7 + also.length} AND c.order_id = orders.id
+          AND c.expected_revision = orders.revision AND c.action = ?3)`;
   return db.prepare(
     `INSERT INTO order_events (order_id, revision, action, source, actor, operation, reason, at)
      SELECT id, revision + 1, ?3, ?4, '${ACTOR}', ?5,
             CASE WHEN details_purged_at IS NULL THEN ?6 END, ${DB_NOW}
        FROM orders
-      WHERE id = ?1 AND revision = ?2 AND ${needs}${extra}
+      WHERE id = ?1 AND revision = ?2 AND ${needs}${extra}${receipt}
      RETURNING id`
   ).bind(id, revision, action, source, operation, action === 'cancel' ? reason : null,
-    ...also.map(([, value]) => value));
+    ...also.map(([, value]) => value), ...(command === null ? [] : [command]));
 }
 
 /** One owner action on one order. Returns whether it happened.

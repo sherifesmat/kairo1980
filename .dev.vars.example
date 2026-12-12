@@ -37,6 +37,14 @@ PAYPAL_WEBHOOK_ID=
 REPORT_TOKEN=
 
 # ---------------------------------------------------------------------------
+# The key for commands from KBOSS ("Delivered"). NOT the report key: that one
+# only reads. At least 32 characters, or commands stay off. For the live site
+# it is made and set by KBOSS (scripts/connect_website_commands.py there), so
+# nobody has to copy it. Leave EMPTY locally unless you are testing commands.
+# ---------------------------------------------------------------------------
+COMMAND_TOKEN=
+
+# ---------------------------------------------------------------------------
 # THE ADMIN AREA — /admin. The username and password that open it.
 #
 # In production these are Cloudflare secrets and nothing else:
