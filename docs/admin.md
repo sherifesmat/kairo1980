@@ -159,6 +159,15 @@ never repaired into something plausible.
 are separate on purpose: a token pasted into a script should not also be able
 to close the shop.
 
+`POST /api/commands/orders/delivered` is the one door that writes for a program:
+"delivered, or handed over", said by the owner in KBOSS. It has a key of its own,
+`COMMAND_TOKEN` — the report key is refused there, the command key is refused at
+the reports, and without a key of at least 32 characters that differs from
+`REPORT_TOKEN` the door answers 503. It writes the same one event a press here
+writes, from the revision the owner was looking at, and a receipt beside it
+(`order_commands`), so the same command sent twice is done once. Taking it back
+is done here, on the orders page; everything on this page keeps working without it.
+
 These pages are rendered by the Worker, never served as files. An asset has a
 URL anybody can fetch; everything here is behind the session. Each response
 carries its own `Content-Security-Policy` with `default-src 'none'` — there is
