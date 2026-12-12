@@ -24,6 +24,7 @@ import { sendOrderNotification, sendCashOrderNotification, sendOrderCorrection, 
 import { runRetention } from './retention.js';
 import { recordOrder, getOrder } from './orders.js';
 import { admissible } from './admission.js';
+import { readEvidence, evidenceWindow, EVIDENCE_MAX_DAYS } from './evidence.js';
 import { claim, refuseFenced, answerFromRow, payloadDigest, validCheckoutId } from './checkout.js';
 
 const JSON_HEADERS = {
@@ -101,6 +102,7 @@ async function route(request, env, ctx, url) {
   if (hook && method === 'POST') return webhook(request, env, ctx, hook[1]);
   if (path === '/api/reports/settlement' && method === 'GET') return settlement(request, env, url);
   if (path === '/api/reports/orders' && method === 'GET') return ordersReport(request, env, url);
+  if (path === '/api/reports/evidence' && method === 'GET') return evidenceReport(request, env, url);
 
   if (path === '/api/orders/announce' && method === 'POST') return announceOrder(request, env, ctx);
 
@@ -1419,6 +1421,21 @@ async function ordersReport(request, env, url) {
       };
     })
   });
+}
+
+/* The third report: payments and checkouts that never became a settled order. Same token,
+   same days in Hockenheim; unlike the other two it needs both days, because a window
+   nobody named cannot be checked by the reader. See worker/evidence.js. */
+async function evidenceReport(request, env, url) {
+  const denied = reportAuthFailure(request, env);
+  if (denied) return denied;
+  const from = url.searchParams.get('from');
+  const to = url.searchParams.get('to');
+  const bounds = evidenceWindow(from, to);
+  if (!bounds) {
+    return fail(400, 'invalid_window', `Name two real days, from and to, covering at most ${EVIDENCE_MAX_DAYS} days.`);
+  }
+  return json(await readEvidence(env.DB, { from, to, ...bounds }, DEFINITIVE_REFUSALS));
 }
 
 function timingSafeEqual(a, b) {

@@ -41,6 +41,13 @@ class Statement {
     return { success: true, meta: { changes: Number(result.changes) } };
   }
 
+  /* In a batch D1 answers a read with its rows and a write with its changes. */
+  inBatch() {
+    return /^\s*(SELECT|WITH)\b/i.test(this.sql)
+      ? { success: true, results: this.#prepared().all(...this.args), meta: { changes: 0 } }
+      : this.runNow();
+  }
+
   async first() {
     const row = this.#prepared().get(...this.args);
     return row === undefined ? null : row;
@@ -66,7 +73,7 @@ export function freshDatabase({ serviceMode = 'delivery' } = {}) {
     batch: async (statements) => {
       db.exec('BEGIN');
       try {
-        const results = statements.map((statement) => statement.runNow());
+        const results = statements.map((statement) => statement.inBatch());
         db.exec('COMMIT');
         return results;
       } catch (error) {
