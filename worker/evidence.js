@@ -43,6 +43,9 @@ const at = (column) => `strftime('%Y-%m-%dT%H:%M:%fZ', ${column})`;
 const NOW = at("'now'");
 
 const VERIFIED = 'EXISTS (SELECT 1 FROM orders v WHERE v.payment_id = p.id)';
+/* A browser said an order was paid by this payment and the server could not confirm it.
+   That may stand BESIDE a verified order (migration 0006), so it is asked on its own. */
+const CLAIMED = 'EXISTS (SELECT 1 FROM orders u WHERE u.claimed_payment_id = p.id)';
 const CONFLICTED = `EXISTS (SELECT 1 FROM payment_events e
   WHERE e.payment_id = p.id AND e.event_type = 'order_conflict')`;
 /* moneyHeld() in worker/admin/orders.js, for an order the payment is verified to be for. */
@@ -50,17 +53,18 @@ const HELD_NET = "p.captured_at IS NOT NULL AND p.status <> 'refunded' AND p.ref
 const HELD_AFTER_CANCEL = `(${HELD_NET} AND EXISTS (
   SELECT 1 FROM orders c WHERE c.payment_id = p.id AND c.cancelled_at IS NOT NULL))`;
 
-/* Sent whatever its age: captured money no verified order accounts for, money held after a
-   cancellation, money the provider is still reviewing, and an ending that does not
+/* Sent whatever its age: captured money no verified order accounts for, captured money an
+   unverified order also names (not money owed twice: a claim nobody has settled), money held
+   after a cancellation, money the provider is still reviewing, and an ending that does not
    establish that nothing was taken (moneyState 'manual'). */
 const OUTSTANDING = `(
-  (${HELD_NET} AND NOT ${VERIFIED})
+  (${HELD_NET} AND (NOT ${VERIFIED} OR ${CLAIMED}))
   OR ${HELD_AFTER_CANCEL}
   OR p.status = 'pending'
   OR (p.status IN ('failed', 'cancelled') AND NOT ${NO_CHARGE_SQL}))`;
 
 /* Sent when something about it happened inside the window. */
-const NOTABLE = `(p.captured_at IS NULL OR NOT ${VERIFIED} OR ${CONFLICTED} OR ${HELD_AFTER_CANCEL})`;
+const NOTABLE = `(p.captured_at IS NULL OR NOT ${VERIFIED} OR ${CLAIMED} OR ${CONFLICTED} OR ${HELD_AFTER_CANCEL})`;
 const inWindow = (column) => `(${at(column)} >= ?1 AND ${at(column)} < ?2)`;
 const RECENT = `(${inWindow('p.created_at')} OR ${inWindow('p.captured_at')} OR ${inWindow('p.updated_at')}
   OR EXISTS (SELECT 1 FROM payment_events r
@@ -106,15 +110,18 @@ const LOOSE_CONFLICTS = `
    LIMIT ${EVIDENCE_CAP + 1}`;
 
 /* A refusal happened when it was decided. A claim still pending past its lease has no
-   known outcome: that is not a refusal, and not proof its holder stopped. */
+   known outcome: that is not a refusal, and not proof its holder stopped. How long either
+   is KEPT runs from the claim, as retention.js deletes it, so a decision made late does not
+   outlive its own checkout here: these are the attempts still retained, not every refusal. */
 const ATTEMPTS = `
   SELECT t.at, t.state, t.code FROM (
     SELECT CASE state WHEN 'refused' THEN ${at('decided_at')} ELSE ${at('claimed_at')} END AS at,
            state, outcome_code AS code, checkout_id
       FROM checkout_attempts
-     WHERE state = 'refused'
-        OR (state = 'pending' AND ${at('claimed_at')} < ${at(`'now', '-${LEASE_SECONDS} seconds'`)})) t
-   WHERE t.at >= ?1 AND t.at < ?2 AND t.at >= ${at(`'now', '-${ATTEMPT_DAYS} days'`)}
+     WHERE ${at('claimed_at')} >= ${at(`'now', '-${ATTEMPT_DAYS} days'`)}
+       AND (state = 'refused'
+        OR (state = 'pending' AND ${at('claimed_at')} < ${at(`'now', '-${LEASE_SECONDS} seconds'`)}))) t
+   WHERE t.at >= ?1 AND t.at < ?2
    ORDER BY t.at DESC, t.checkout_id
    LIMIT ${EVIDENCE_CAP + 1}`;
 

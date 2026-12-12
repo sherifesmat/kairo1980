@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../helpers/page-worker.js';
 import { workerEnv } from '../helpers/env.js';
+import { scrubExpiredIdentities } from '../../worker/retention.js';
 import { EVIDENCE_CAP, evidenceWindow } from '../../worker/evidence.js';
 
 const TOKEN = 'report-token-for-tests';
@@ -64,13 +65,12 @@ function conflict(env, paymentId, { key = paymentId, at = sqlite(ago(DAY)), aler
   put.run(paymentId, 'paypal', 'order-conflict:' + key, 'order_conflict', 'client', body, at);
   if (alerted) put.run(paymentId, 'paypal', 'order-conflict-alerted:' + key, 'order_conflict_alerted', 'client', body, at);
 }
-function attempt(env, state, at, code = null) {
+function attempt(env, state, claimed, { decided = claimed, code = null } = {}) {
   n += 1;
   env.DB._raw.prepare(`INSERT INTO checkout_attempts
     (checkout_id, digest, state, claim_token, claimed_at, decided_at, outcome_code, order_id)
     VALUES (?,?,?,?,?,?,?,?)`).run(`checkout-secret-${n}`, 'digest-secret', state, 'token-secret',
-    state === 'refused' ? ago(40 * DAY) : at, state === 'pending' ? null : at,
-    state === 'refused' ? code : null, state === 'accepted' ? 'some-order' : null);
+    claimed, state === 'pending' ? null : decided, code, state === 'accepted' ? 'some-order' : null);
 }
 const ids = (body) => body.payments.map((p) => p.id).sort();
 
@@ -143,6 +143,27 @@ test('a claim is never a verified link, and two links are both told', async () =
   assert.equal(body.payments.length, 1, 'one payment is one row however many orders name it');
   assert.equal(body.payments[0].orderCount, 2);
   assert.deepEqual(body.payments[0].orders.map((o) => o.link), ['claimed', 'claimed']);
+});
+
+test('a claim beside the verified order is told, at any age while money is held', async () => {
+  const env = world();
+  const both = (over) => {
+    const p = payment(env, over);
+    order(env, { payment_id: p.id });
+    order(env, { claimed_payment_id: p.id, payment_check: 'unverified', order_identity: p.id, pay_method: 'onsite' });
+    return p;
+  };
+  const old = { created_at: ago(300 * DAY), updated_at: ago(300 * DAY) };
+  const recent = both({});
+  const unsettled = both(old);
+  const returned = both({ status: 'refunded', refunded_amount: 2000 });
+  both({ ...old, status: 'refunded', refunded_amount: 2000 });
+  order(env, { payment_id: payment(env).id });
+  const { body } = await read(env);
+  assert.deepEqual(ids(body), [recent.id, unsettled.id, returned.id].sort());
+  for (const p of body.payments) {
+    assert.deepEqual([p.orderCount, p.orders.map((o) => o.link)], [2, ['verified', 'claimed']]);
+  }
 });
 
 test('money held for a cancelled order is sent until it has all gone back', async () => {
@@ -227,21 +248,36 @@ test('a conflict with no surviving payment is told with the reference this serve
   assert.equal(body.conflictsWithoutPayment.find((c) => c.reference).alerted, true);
 });
 
-test('refused is dated by its decision, a live claim is nothing yet, an expired one is unresolved', async () => {
-  const env = world();
-  attempt(env, 'refused', ago(DAY), 'ordering_closed_now');
-  attempt(env, 'refused', ago(DAY), 'something_new');
-  attempt(env, 'refused', ago(31 * DAY), 'sold_out');
-  attempt(env, 'refused', ago(30 * DAY - 60000), 'sold_out');
-  attempt(env, 'pending', ago(5000));
-  attempt(env, 'pending', ago(120000));
-  attempt(env, 'accepted', ago(DAY));
-  const { body } = await read(env);
+/** Counts by outcome and code. */
+function tally(body) {
   const counts = {};
   for (const a of body.attempts) counts[`${a.outcome}:${a.code}`] = (counts[`${a.outcome}:${a.code}`] || 0) + 1;
-  assert.deepEqual(counts, {
-    'unresolved:null': 1, 'refused:ordering_closed_now': 1, 'refused:other': 1, 'refused:sold_out': 1
-  });
+  return counts;
+}
+
+test('a refusal is dated by its decision, a live claim is nothing yet, an expired one is unresolved', async () => {
+  const env = world();
+  const decided = ago(DAY - 1500);
+  attempt(env, 'refused', ago(DAY), { decided, code: 'ordering_closed_now' });
+  attempt(env, 'refused', ago(DAY), { code: 'something_new' });
+  attempt(env, 'pending', ago(57000));
+  attempt(env, 'pending', ago(63000));
+  attempt(env, 'accepted', ago(DAY));
+  const { body } = await read(env);
+  assert.deepEqual(tally(body), { 'unresolved:null': 1, 'refused:ordering_closed_now': 1, 'refused:other': 1 });
+  assert.equal(body.attempts.find((a) => a.code === 'ordering_closed_now').at, decided);
+});
+
+test('an attempt is kept from its claim, exactly as the nightly sweep deletes it', async () => {
+  const env = world();
+  attempt(env, 'refused', ago(31 * DAY), { decided: ago(DAY), code: 'sold_out' });
+  attempt(env, 'refused', ago(30 * DAY + 3000), { decided: ago(DAY), code: 'sold_out' });
+  attempt(env, 'pending', ago(31 * DAY));
+  attempt(env, 'refused', ago(30 * DAY - 60000), { code: 'throttled' });
+  assert.deepEqual(tally((await read(env)).body), { 'refused:throttled': 1 });
+  // The sweep itself agrees: what it leaves is what was told.
+  await scrubExpiredIdentities(env);
+  assert.equal(env.DB._raw.prepare('SELECT COUNT(*) AS n FROM checkout_attempts').get().n, 1);
 });
 
 test('the cap is taken after choosing: ordinary orders never push evidence out', async () => {
@@ -261,7 +297,7 @@ test('exactly these keys, and nothing that names a guest or a provider', async (
   order(env, { claimed_payment_id: p.id, payment_check: 'unverified', cancelled_at: sqlite(ago(DAY)), cancelled_reason: 'secret' });
   conflict(env, p.id);
   conflict(env, null, { key: 'ref:GUEST1' });
-  attempt(env, 'refused', ago(DAY), 'sold_out');
+  attempt(env, 'refused', ago(DAY), { code: 'sold_out' });
   const { body } = await read(env);
   const keys = (o) => Object.keys(o).sort();
   assert.deepEqual(keys(body), ['attempts', 'complete', 'conflictsWithoutPayment', 'coverage', 'currency', 'from',
