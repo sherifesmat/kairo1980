@@ -104,6 +104,12 @@ the chat. It is behind the admin login — see `docs/admin.md`. The two are
 deliberately different doors: a report token pasted into a script should not
 also be able to close the shop.
 
+`GET /api/reports/evidence?from=YYYY-MM-DD&to=YYYY-MM-DD`, with the same token, returns
+what never became a settled order: payments with no order or never captured, handovers
+that did not match, money still held for a cancelled order, and pay-on-arrival checkouts
+turned away in the last 30 days. Money that may still be owed to a guest is included
+whatever its age. Facts only, no guest details, read only. See `worker/evidence.js`.
+
 ## Setting it up
 
 Everything below is done once, in the PayPal and Cloudflare dashboards. No
