@@ -25,7 +25,7 @@ import { runRetention } from './retention.js';
 import { recordOrder, getOrder } from './orders.js';
 import { admissible } from './admission.js';
 import { readEvidence, evidenceWindow, EVIDENCE_MAX_DAYS } from './evidence.js';
-import { commandKey, delivered, refusal as commandRefusal } from './commands.js';
+import { commandKey, delivered, cancelled, cancelPreview, cancelIsOn, refusal as commandRefusal } from './commands.js';
 import { claim, refuseFenced, answerFromRow, payloadDigest, validCheckoutId } from './checkout.js';
 
 const JSON_HEADERS = {
@@ -104,7 +104,9 @@ async function route(request, env, ctx, url) {
   if (path === '/api/reports/settlement' && method === 'GET') return settlement(request, env, url);
   if (path === '/api/reports/orders' && method === 'GET') return ordersReport(request, env, url);
   if (path === '/api/reports/evidence' && method === 'GET') return evidenceReport(request, env, url);
-  if (path === '/api/commands/orders/delivered' && method === 'POST') return deliveredCommand(request, env);
+  if (path === '/api/commands/orders/delivered' && method === 'POST') return commandDoor(request, env, delivered);
+  if (path === '/api/commands/orders/cancelled' && method === 'POST') return commandDoor(request, env, whereOn(cancelled));
+  if (path === '/api/commands/orders/cancelled/preview' && method === 'POST') return commandDoor(request, env, whereOn(cancelPreview));
 
   if (path === '/api/orders/announce' && method === 'POST') return announceOrder(request, env, ctx);
 
@@ -1153,7 +1155,7 @@ function reportAuthFailure(request, env) {
 }
 
 /* The one door that writes for a program, with a key of its own (worker/commands.js). */
-async function deliveredCommand(request, env) {
+async function commandDoor(request, env, carryOut) {
   const key = commandKey(env);
   const header = request.headers.get('authorization') || '';
   const match = header.match(/^Bearer (.+)$/);
@@ -1161,9 +1163,14 @@ async function deliveredCommand(request, env) {
     ? commandRefusal(503, 'commands_off', 'Commands are not configured.')
     : !match || !timingSafeEqual(match[1], key)
       ? commandRefusal(401, 'unauthorised', 'Not authorised.')
-      : await delivered(request, env);
+      : await carryOut(request, env);
   return json(answer.body, answer.status);
 }
+
+/* Cancelling needs the owner's switch besides the key (PRODUCT round 45, B). */
+const whereOn = (carryOut) => (request, env) => (cancelIsOn(env)
+  ? carryOut(request, env)
+  : commandRefusal(503, 'cancel_off', 'Cancelling from KBOSS is not switched on.'));
 
 async function settlement(request, env, url) {
   const denied = reportAuthFailure(request, env);

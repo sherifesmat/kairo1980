@@ -159,7 +159,7 @@ never repaired into something plausible.
 are separate on purpose: a token pasted into a script should not also be able
 to close the shop.
 
-`POST /api/commands/orders/delivered` is the one door that writes for a program:
+`POST /api/commands/orders/delivered` was the first door that writes for a program:
 "delivered, or handed over", said by the owner in KBOSS. It has a key of its own,
 `COMMAND_TOKEN` — the report key is refused there, the command key is refused at
 the reports, and without a key of at least 32 characters that differs from
@@ -167,6 +167,13 @@ the reports, and without a key of at least 32 characters that differs from
 writes, from the revision the owner was looking at, and a receipt beside it
 (`order_commands`), so the same command sent twice is done once. Taking it back
 is done here, on the orders page; everything on this page keeps working without it.
+
+`POST /api/commands/orders/cancelled` is "Did not take it", said in KBOSS. It takes the
+same key **and** `COMMAND_CANCEL` set to `on`, because it takes an order out of the sales;
+without that it answers 503 `cancel_off`, whatever the key. `…/cancelled/preview` shows the
+order and its payment first and writes nothing; the cancellation is done only while both
+are still as shown. The reason is one of a fixed list. **It returns no money and tells
+nobody.** Putting the order back is done here.
 
 These pages are rendered by the Worker, never served as files. An asset has a
 URL anybody can fetch; everything here is behind the session. Each response
