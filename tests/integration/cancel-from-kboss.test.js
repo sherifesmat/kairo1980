@@ -71,7 +71,9 @@ test('what is looked at is what can be decided on, and the order is cancelled on
   const [event] = all(env, 'order_events');
   assert.deepEqual([event.action, event.source, event.reason], ['cancel', 'owner_admin', REASONS.guest_cancelled]);
   assert.deepEqual(done.json.receipt, { orderId: 'o-1', action: 'cancel', reason: 'guest_cancelled',
-    expectedRevision: 0, revision: 1, cancelledAt: event.at });
+    expectedRevision: 0, revision: 1, cancelledAt: all(env, 'order_commands')[0].at });
+  // Two statements of one transaction: each reads the clock, so they may be a moment apart.
+  assert.ok(Math.abs(Date.parse(event.at) - Date.parse(done.json.receipt.cancelledAt)) < 1000);
   assert.deepEqual([done.json.order.cancelled, done.json.order.revision], [true, 1]);
   assert.equal(done.json.payment.verified.refunded, 0, 'the money still held was not told');
   for (const { text } of [done, await look(env)]) {
