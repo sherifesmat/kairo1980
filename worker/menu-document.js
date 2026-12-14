@@ -92,16 +92,17 @@ const UNPRINTABLE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}\uFEFF]/u;
 
 const DISH = ['id', 'name', 'text', 'price', 'diet', 'allergens', 'additives', 'traces', 'caffeine',
   'choices', 'extras', 'includes', 'contains', 'offWith'];
-const OPTION = ['id', 'name', 'text', 'price', 'allergens', 'offWith'];
+const OPTION = ['id', 'name', 'text', 'price', 'allergens', 'additives', 'traces', 'caffeine', 'offWith'];
 
 export const dishesOf = (doc) => new Map(doc.categories.flatMap((c) => c.dishes.map((d) => [d.id, d])));
+const optionsOf = (d) => d.choices.flatMap((g) => g.options);
 /** What is offered beside a dish, or is in its price: a plain dish with a price of its own. */
 const isPlain = (d) => !!d && d.price !== null && !d.choices.length && !d.includes.length;
 
 /**
  * Every fault as { at, code }, `at` naming the place by ids. An empty list means: this site can
- * print it, price it and sell from it. With `asking` a dish whose allergens nobody has stated
- * is no fault: that is for telling what is there, never for accepting a menu.
+ * print it, price it and sell from it. With `asking` what nobody has stated yet (allergens, the
+ * amount of caffeine) is no fault: that is for telling what is there, never for accepting a menu.
  */
 export function faultsIn(doc, { asking = false } = {}) {
   const faults = [];
@@ -113,6 +114,12 @@ export function faultsIn(doc, { asking = false } = {}) {
   if (faults.length) return faults;
   for (const d of dishes.values()) {
     if (!asking && declared(d, dishes).unknown) no(`${d.id}/allergens`, 'allergens_unknown');
+    if (!asking) {
+      // The law wants the amount beside the warning, so a warning without one is half a warning.
+      for (const [at, x] of [[d.id, d], ...optionsOf(d).map((o) => [`${d.id}:${o.id}`, o])]) {
+        if (x.caffeine && x.caffeine.mgPer100ml === null) no(`${at}/caffeine`, 'caffeine');
+      }
+    }
     if (cheapest(d) < 1) no(d.id, 'no_price');
     if (isTooMuch(d, dishes, groups)) no(d.id, 'too_much');
   }
@@ -145,6 +152,16 @@ function shapes(doc, no) {
       || new Set(v).size !== v.length || [...v].sort().join() !== v.join()) bad(at, 'declaration');
   };
   const price = (v, at) => v === null || (Number.isInteger(v) && v >= 1 && v <= LIMITS.price) || bad(at, 'price');
+  /* What has to be said besides allergens, of a dish and of one thing to choose. The caffeine
+     notice is for more than 150 mg a litre (LMIV Annex III, 4.1): less does not carry it. */
+  const notices = (x, at) => {
+    some(x.additives, `${at}/additives`, ADDITIVES);
+    some(x.traces, `${at}/traces`, TRACES);
+    if (x.caffeine !== null && shape(x.caffeine, `${at}/caffeine`, ['mgPer100ml'])) {
+      const mg = x.caffeine.mgPer100ml;
+      if (mg !== null && !(Number.isInteger(mg) && mg > 15 && mg <= 500)) bad(`${at}/caffeine`, 'declaration');
+    }
+  };
   const seen = new Map();
   const once = (kind, key, at) => {
     const known = seen.get(kind) ?? seen.set(kind, new Set()).get(kind);
@@ -172,12 +189,7 @@ function shapes(doc, no) {
       price(d.price, `${at}/price`);
       if (d.diet !== null && !(typeof d.diet === 'string' && has(DIETS, d.diet))) bad(`${at}/diet`, 'declaration');
       if (d.allergens !== null && d.allergens !== 'parts') some(d.allergens, `${at}/allergens`, ALLERGENS);
-      some(d.additives, `${at}/additives`, ADDITIVES);
-      some(d.traces, `${at}/traces`, TRACES);
-      if (d.caffeine !== null && shape(d.caffeine, `${at}/caffeine`, ['mgPer100ml'])) {
-        const mg = d.caffeine.mgPer100ml;
-        if (mg !== null && !(Number.isInteger(mg) && mg >= 1 && mg <= 500)) bad(`${at}/caffeine`, 'declaration');
-      }
+      notices(d, at);
       for (const kind of ['extras', 'includes', 'contains', 'offWith']) refs(d[kind], `${at}/${kind}`, LIMITS.parts);
       if (!list(d.choices, `${at}/choices`, LIMITS.choices)) continue;
       for (const g of d.choices) {
@@ -195,6 +207,7 @@ function shapes(doc, no) {
           if (o.text !== null) words(o.text, `${here}/text`, LIMITS.text);
           price(o.price, `${here}/price`);
           if (o.allergens !== null) some(o.allergens, `${here}/allergens`, ALLERGENS);
+          notices(o, here);
           refs(o.offWith, `${here}/offWith`, LIMITS.parts);
         }
       }
@@ -234,7 +247,12 @@ function references(dishes, groups, no) {
         used.set(g, kind);
       }
     }
-    for (const ref of d.contains) if (!dishes.has(ref)) no(`${d.id}/contains/${ref}`, 'unknown');
+    for (const ref of d.contains) {
+      const part = dishes.get(ref);
+      if (!part) no(`${d.id}/contains/${ref}`, 'unknown');
+      // Which of its choices would be served with this one? Nothing says, so nobody could be told.
+      else if (part.choices.length || part.includes.length) no(`${d.id}/contains/${ref}`, 'part_has_choices');
+    }
     for (const ref of d.offWith) if (ref === d.id || !exists(ref)) no(`${d.id}/offWith/${ref}`, 'unknown');
     for (const o of d.choices.flatMap((g) => g.options)) {
       for (const ref of o.offWith) if (ref === `${d.id}:${o.id}` || !exists(ref)) no(`${d.id}:${o.id}/offWith/${ref}`, 'unknown');
@@ -335,6 +353,11 @@ const allergensOn = (tag) => {
   const text = attr(tag, 'data-allergens');
   return text === null || text.trim() === 'pending' ? null : wordsOn(tag, 'data-allergens', ALLERGENS);
 };
+const noticesOn = (tag) => ({
+  additives: wordsOn(tag, 'data-additives', ADDITIVES),
+  traces: wordsOn(tag, 'data-traces', TRACES),
+  caffeine: attr(tag, 'data-caffeine') ? { mgPer100ml: Number(attr(tag, 'data-caffeine-mg')) || null } : null
+});
 const slug = (text) => text.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/^-+|-+$/g, '') || 'menu';
 
@@ -371,9 +394,7 @@ export function documentFrom(html) {
         id: attr(tag, 'data-item'), name: null, text: null, price: cents(attr(tag, 'data-price')), diet: null,
         // A dish that says nothing itself but names its parts has its parts' allergens.
         allergens: contains.length && attr(tag, 'data-allergens') === null ? 'parts' : allergensOn(tag),
-        additives: wordsOn(tag, 'data-additives', ADDITIVES),
-        traces: wordsOn(tag, 'data-traces', TRACES),
-        caffeine: attr(tag, 'data-caffeine') ? { mgPer100ml: Number(attr(tag, 'data-caffeine-mg')) || null } : null,
+        ...noticesOn(tag),
         choices: [],
         extras: split(attr(tag, 'data-addons')),
         includes: split(attr(tag, 'data-includes')),
@@ -389,7 +410,7 @@ export function documentFrom(html) {
     } else if (choice && attr(tag, 'data-option')) {
       option = {
         id: attr(tag, 'data-option'), name: null, text: null, price: cents(attr(tag, 'data-price')),
-        allergens: allergensOn(tag), offWith: split(attr(tag, 'data-unavailable-with'))
+        allergens: allergensOn(tag), ...noticesOn(tag), offWith: split(attr(tag, 'data-unavailable-with'))
       };
       choice.options.push(option);
     } else if (option && isA(tag, 'mchoice-name')) option.name = spoken(tag);
@@ -416,13 +437,18 @@ const el = (tag, cls, name) => `<${tag} class="${cls}"${data(said(name))}>${esc(
 const called = (known, list) => inOrder(known, list).map((word) => known.get(word)).join(' ');
 const ids = (list) => (list.length ? list.join(' ') : null);
 
+const noticePairs = (x) => [
+  ['additives', called(ADDITIVES, x.additives) || null], ['traces', called(TRACES, x.traces) || null],
+  ['caffeine', x.caffeine && '1'], ['caffeine-mg', x.caffeine && x.caffeine.mgPer100ml]
+];
+
 export const START = '<!--menu:start-->';
 export const END = '<!--menu:end-->';
 
 function optionMarkup(o, adds) {
   return `<li class="mchoice"${data([
     ['option', o.id], ['allergens', o.allergens === null ? 'pending' : called(ALLERGENS, o.allergens)],
-    ['price', plainPrice(o.price)], ['unavailable-with', ids(o.offWith)]
+    ['price', plainPrice(o.price)], ...noticePairs(o), ['unavailable-with', ids(o.offWith)]
   ])}>${el('span', 'mchoice-name t', o.name)} ${o.text ? `${el('span', 'mchoice-desc t', o.text)} ` : ''}${
     o.price === null ? '' : `<span class="mchoice-price">${adds ? '+' : ''}${euro(o.price)}</span>`}</li>`;
 }
@@ -438,9 +464,7 @@ function dishMarkup(d, dishes) {
       ['allergens', unknown ? 'pending' : called(ALLERGENS, allergens)],
       // The dish without its choices, where that is less: what one guest's selection starts from.
       ['own-allergens', own.unknown || own.allergens.length === allergens.length ? null : called(ALLERGENS, own.allergens)],
-      ['additives', called(ADDITIVES, d.additives) || null],
-      ['traces', called(TRACES, d.traces) || null],
-      ['caffeine', d.caffeine && '1'], ['caffeine-mg', d.caffeine && d.caffeine.mgPer100ml],
+      ...noticePairs(d),
       ['contains', ids(d.contains)], ['addons', ids(d.extras)], ['includes', ids(d.includes)],
       ['unavailable-with', ids(d.offWith)]
     ])}>`,
@@ -510,11 +534,15 @@ const NOT_NOW = '<p class="menu-legal menu-unavailable t" '
   + 'data-ar="المنيو مش متاح دلوقتي. من فضلك كلّمنا أو جرّب تاني بعد كام دقيقة.">'
   + 'Unsere Speisekarte ist gerade nicht verfügbar. Bitte rufen Sie uns an oder versuchen Sie es in ein paar Minuten noch einmal.</p>';
 
+/** Whether what is for sale, at what price and with what in it, can be told at all. Where a row
+ *  cannot be read in full it cannot: what was lost may be a price, an extra or a sold-out mark. */
+export const menuIsTold = (settings) => !settings.menuUnknown && !settings.menu?.broken && !settings.damaged?.length;
+
 /** The page with the menu in force in it, before prices and extras of /admin. A page that has
  *  no menu is left as it is. */
 export function withMenuInForce(html, settings) {
   if (!html.includes(START)) return html;
-  if (settings.menuUnknown || settings.menu?.broken) return withMenu(html, NOT_NOW);
+  if (!menuIsTold(settings)) return withMenu(html, NOT_NOW);
   return settings.menu ? withMenu(html, settings.menu.markup) : html;
 }
 

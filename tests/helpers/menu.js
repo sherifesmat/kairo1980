@@ -11,7 +11,7 @@ export const dish = (id, de, price, more = {}) => ({
   choices: [], extras: [], includes: [], contains: [], offWith: [], ...more
 });
 export const option = (id, de, price, allergens = [], offWith = []) => ({
-  id, name: say(de), text: null, price, allergens, offWith
+  id, name: say(de), text: null, price, allergens, additives: [], traces: [], caffeine: null, offWith
 });
 
 /** docs/menu-cases.json, which KBOSS has too. */

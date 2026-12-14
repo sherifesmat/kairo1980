@@ -18,8 +18,8 @@
    drops out of every group by itself. A value that is not valid REFUSES THE
    WHOLE SAVE and the page comes back as it was typed. */
 
-import { layout, esc, newNonce, adminHeaders, menuMoved } from './pages.js';
-import { readSettings, writeAddons, resetAddons, menuBase, baseOf } from '../settings.js';
+import { layout, esc, newNonce, adminHeaders, menuMoved, menuDamaged } from './pages.js';
+import { readSettings, writeAddons, resetAddons, menuBase, baseOf, ADDONS } from '../settings.js';
 import { menuData, effectiveMenu } from '../site-data.js';
 
 const LANGS = ['de', 'en', 'ar'];
@@ -27,7 +27,7 @@ const LANGS = ['de', 'en', 'ar'];
 /** What the page needs: the dishes by menu group, which of them can be an
  *  extra, and the setup in effect. */
 async function model(env, settings) {
-  const data = await menuData(env, settings);
+  const data = await menuData(env, { ...settings, damaged: [] });
   const effective = effectiveMenu(data, settings.addons);
   const included = new Set();
   for (const d of data.dishes.values()) d.includes.forEach((g) => included.add(g));
@@ -61,9 +61,13 @@ changed until they can — try again in a minute.</p>`;
   });
 }
 
+const damaged = (settings) => menuDamaged('Extras', 'extras', '/admin/extras/reset', menuBase(settings),
+  'Throw them away and use the extras of the menu');
+
 export async function page(request, env, url) {
   const settings = await readSettings(env, { fresh: true });
   if (settings.unreadable || settings.menu?.broken) return unavailable();
+  if (settings.damaged.includes(ADDONS)) return damaged(settings);
   const { addons } = settings;
   const m = await model(env, settings);
   const nonce = newNonce();
@@ -141,6 +145,7 @@ export async function save(request, env) {
   const form = await request.formData();
   const settings = await readSettings(env, { fresh: true });
   if (settings.unreadable || settings.menu?.broken) return unavailable();
+  if (settings.damaged.includes(ADDONS)) return damaged(settings);
   if (baseOf(form) !== menuBase(settings)) return menuMoved('Extras', '/admin/extras');
   const { addons } = settings;
   const m = await model(env, settings);

@@ -99,6 +99,9 @@
           "text": null,
           "price": 900,
           "allergens": [],
+          "additives": [],
+          "traces": [],
+          "caffeine": null,
           "offWith": []
          },
          {
@@ -113,6 +116,9 @@
           "allergens": [
            "wheat"
           ],
+          "additives": [],
+          "traces": [],
+          "caffeine": null,
           "offWith": []
          }
         ]
@@ -136,6 +142,9 @@
           "text": null,
           "price": null,
           "allergens": [],
+          "additives": [],
+          "traces": [],
+          "caffeine": null,
           "offWith": []
          },
          {
@@ -150,6 +159,9 @@
           "allergens": [
            "milk"
           ],
+          "additives": [],
+          "traces": [],
+          "caffeine": null,
           "offWith": [
            "leberteller"
           ]
@@ -1160,6 +1172,154 @@
       "max"
      ],
      3
+    ]
+   ]
+  },
+  {
+   "at": "cola/caffeine",
+   "code": "caffeine",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "caffeine"
+     ],
+     {
+      "mgPer100ml": null
+     }
+    ]
+   ]
+  },
+  {
+   "at": "cola/caffeine",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "caffeine"
+     ],
+     {
+      "mgPer100ml": 15
+     }
+    ]
+   ]
+  },
+  {
+   "at": "bowl:reis/caffeine",
+   "code": "caffeine",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      1,
+      "choices",
+      0,
+      "options",
+      0,
+      "caffeine"
+     ],
+     {
+      "mgPer100ml": null
+     }
+    ]
+   ]
+  },
+  {
+   "at": "bowl:reis/additives",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      1,
+      "choices",
+      0,
+      "options",
+      0,
+      "additives"
+     ],
+     [
+      "salt"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "bowl:reis/traces",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      1,
+      "choices",
+      0,
+      "options",
+      0,
+      "traces"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "at": "menue/contains/bowl",
+   "code": "part_has_choices",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      3,
+      "contains"
+     ],
+     [
+      "bowl"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "linsensuppe/contains/menue",
+   "code": "part_has_choices",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      3,
+      "contains"
+     ],
+     [
+      "wasser"
+     ]
+    ],
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      0,
+      "contains"
+     ],
+     [
+      "menue"
+     ]
     ]
    ]
   }

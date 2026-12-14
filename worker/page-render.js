@@ -32,7 +32,7 @@ import { orderingNow } from './settings.js';
 import { parseMenu, effectiveMenu, effectiveSoldOut } from './site-data.js';
 import { priceOf } from './pricing.js';
 import { withServiceMode } from './service-mode.js';
-import { withMenuInForce, menuRevision } from './menu-document.js';
+import { withMenuInForce, menuRevision, menuIsTold } from './menu-document.js';
 
 const DAYS = [
   ['mon', 'Montag', 'Monday', 'الاثنين'],
@@ -335,7 +335,7 @@ export function liveETag(assetETag, settings) {
   // The extras are written into the markup too, and move the tag by content.
   const addons = `a${settings.addons ? digest(JSON.stringify(settings.addons)) : '0'}`;
 
-  const menu = `m${settings.menuUnknown ? 'unknown' : settings.menu ? settings.menu.identity : '0'}`;
+  const menu = `m${!menuIsTold(settings) ? 'unknown' : settings.menu ? settings.menu.identity : '0'}`;
 
   return `W/"${base}~${menu}~${settings.hoursVersion}~${settings.soldOutVersion || '0'}~${state}~${extension}~${shift}~${holiday}~${prices}~${addons}"`;
 }
@@ -396,7 +396,7 @@ export function withPrices(html, overrides) {
     const next = out.slice(from + 1).search(/<div\b[^>]*\bclass="[^"]*\b(?:mitem|cat-head)\b|<\/section>/);
     return next < 0 ? out.length : from + 1 + next;
   };
-  const touchedBowls = new Set();
+  const touched = new Set();
 
   for (const id of ids) {
     const cents = priceOf(dishes, overrides, id);
@@ -409,26 +409,24 @@ export function withPrices(html, overrides) {
 
     if (colon < 0) {
       out = setAttrPrice(out, start, cents);
-      out = setShown(out, 'mprice', start, dishEnd(start), cents);
+      touched.add(dishId);
       continue;
     }
     const optAt = out.slice(start, end).search(new RegExp(`<[a-z]+\\b[^>]*\\sdata-option="${id.slice(colon + 1)}"`));
     if (optAt < 0) continue;
     out = setAttrPrice(out, start + optAt, cents);
     out = setShown(out, 'mchoice-price', start + optAt, dishEnd(start), cents);
-    touchedBowls.add(dishId);
+    touched.add(dishId);
   }
 
-  /* A dish priced by its options prints "ab" its cheapest make-up. Only
-     rewritten when one of its options moved; otherwise the markup is right. */
-  for (const dishId of touchedBowls) {
+  /* What is printed is the least this dish can be had for: its own price and the cheapest pick
+     of every group, because one pick per group is asked for and the picks add up. A pick that
+     costs nothing is a pick. Only rewritten where a price moved; otherwise the markup is right. */
+  for (const dishId of touched) {
     const dish = dishes.get(dishId);
-    if (dish.price != null) continue;
-    /* One pick per group, and the picks add up — base plus topping — so the
-       cheapest bowl is the cheapest of each group, summed. */
     const lowest = dish.groups.reduce((sum, g) => sum + Math.min(...g.options
-      .map((o) => priceOf(dishes, overrides, dishId + ':' + o.id))
-      .filter((c) => c > 0)), 0);
+      .map((o) => priceOf(dishes, overrides, dishId + ':' + o.id) || 0)),
+    priceOf(dishes, overrides, dishId) || 0);
     if (!Number.isFinite(lowest) || !(lowest > 0)) continue;
     const start = dishTag(dishId);
     // The dish's own figure is the LAST .mprice in its block, after the toppings.

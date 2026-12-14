@@ -28,7 +28,9 @@ function pieces(html) {
 
 test('the published menu comes through whole: read, written back, the same page', () => {
   const doc = real();
-  assert.deepEqual(M.faultsIn(doc), []);
+  // Two bottles whose label nobody has read yet: enough to show the page, not to send a menu.
+  assert.deepEqual(M.faultsIn(doc, { asking: true }), []);
+  assert.deepEqual(M.faultsIn(doc).map((f) => f.code), ['caffeine', 'caffeine']);
   assert.equal(doc.categories.flatMap((c) => c.dishes).length, 32);
   const again = M.withMenu(page, M.menuMarkup(doc));
   const was = pieces(page);
@@ -56,7 +58,7 @@ test('with the prices and extras of /admin over it, the document says what the t
   }, dishes: { [ids[0]]: ['neu', 'leer'] } });
   for (const [p, a] of [[prices, addons], [prices, null], [{}, addons], [{}, null]]) {
     const { document, unused } = M.inForce(doc, p, a);
-    assert.deepEqual(M.faultsIn(document), []);
+    assert.deepEqual(M.faultsIn(document, { asking: true }), []);
     const mine = parseMenu(M.menuMarkup(document));
     const till = effectiveMenu(menu, a);
     for (const id of ids) {
@@ -92,7 +94,7 @@ test('what a dish is declared with comes from all it can be', () => {
   assert.match(html, /data-item="mandelkuchen" data-price="5.50" data-allergens="gluten eggs almonds" data-traces="nuts"/);
   assert.match(html, /data-caffeine="1" data-caffeine-mg="25"/);
   // Through two dishes, and whichever comes first on the menu.
-  find(doc, 'leberteller').contains = ['menue'];
+  find(doc, 'leberteller').contains = ['linsensuppe'];
   find(doc, 'leberteller').allergens = null;
   const deep = M.declared(find(doc, 'leberteller'), M.dishesOf(doc));
   assert.deepEqual(deep, { allergens: ['wheat'], unknown: true });

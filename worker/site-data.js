@@ -24,7 +24,7 @@ import '../zones.js';
 import '../config.js';
 import '../postcode.js';
 
-import { withMenuInForce, menuRevision } from './menu-document.js';
+import { withMenuInForce, menuRevision, menuIsTold } from './menu-document.js';
 
 export const CONFIG = globalThis.KAIRO_CONFIG;
 export const ZONES = globalThis.KAIRO_ZONES;
@@ -90,7 +90,7 @@ const CAT_RE = /<h3\b[^>]*\bclass="cat-name[^"]*"[^>]*\bdata-de="([^"]+)"/g;
 export async function menuData(env, settings) {
   const html = await menuPage(env);
   const held = cache.get(env.ASSETS);
-  const which = settings.menuUnknown ? 'unknown' : settings.menu ? settings.menu.identity : 'file';
+  const which = !menuIsTold(settings) ? 'unknown' : settings.menu ? settings.menu.identity : 'file';
   if (held.which === which) return held.data;
 
   const data = parseMenu(withMenuInForce(html, settings));

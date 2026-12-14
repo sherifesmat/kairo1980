@@ -33,7 +33,7 @@
 
 import { CONFIG } from './site-data.js';
 import { dayOf, nextMidnight, nextTimeOfDay, instantOf } from './berlin.js';
-import { sentMenu } from './menu-document.js';
+import { sentMenu, canonicalJson } from './menu-document.js';
 
 export const ORDERING = 'ordering';
 export const HOURS = 'hours';
@@ -98,6 +98,18 @@ export const SHAPES = {
   [HOLIDAY]: (v) => isObject(v) && DATE.test(String(v.from)) && DATE.test(String(v.until)) && v.until > v.from
 };
 
+/* The three rows that lie over the menu: what a dish costs, what goes with it, what is out. Each
+   is saved whole and read back whole. One that loses anything on the way (an entry that is no
+   price, an extra without a dish, a mark that names nothing) is damaged, and then nothing is
+   sold: filling the hole with the menu's own figure is a price nobody set. An id the menu no
+   longer has is no damage, and neither is a row that is not there. */
+const WHOLE = {
+  [PRICES]: (v) => Object.keys(normalisePrices(v)).length === Object.keys(v).length,
+  [ADDONS]: (v) => canonicalJson(normaliseAddons(v)) === canonicalJson(v),
+  [SOLDOUT]: (v) => Object.entries(v).every(([id, at]) => PRICE_ID.test(id) && id.length <= 80 && instant(at))
+};
+export const isWhole = (key, value) => isObject(value) && WHOLE[key](value);
+
 /* Every setting with how often it was changed (migration 0013), also one that was taken away:
    that is what tells two changes within one second apart, for a cached page as for a command. */
 export const SETTINGS_SQL = `SELECT s.key, s.value, s.updated_at, COALESCE(g.generation, 0) AS generation
@@ -130,6 +142,7 @@ export async function readSettings(env, { fresh = false } = {}) {
       generations: {},
       unreadable: false,
       corrupt: false,
+      damaged: [],
       hoursVersion: '0',
       soldOutVersion: '0',
       pricesVersion: '0'
@@ -193,6 +206,7 @@ export function settingsFrom(all, unreadable = false) {
        (WEBSITE_AFTER_HOURS WA11-02). Only the shape is checked here; an
        override that is well formed and merely over is legitimate. */
     || Object.keys(SHAPES).some((k) => k in raw && !SHAPES[k](raw[k]));
+  const damaged = Object.keys(WHOLE).filter((key) => unparsed.has(key) || (key in raw && !isWhole(key, raw[key])));
   const version = (key) => ((rows.find((r) => r.key === key) || {}).updated_at || '0')
     + '.' + (generations[key] || 0);
   return {
@@ -244,7 +258,8 @@ export function settingsFrom(all, unreadable = false) {
        written (menuStands in worker/pricing.js). */
     generations,
     unreadable,
-    corrupt,
+    corrupt: corrupt || damaged.length > 0,
+    damaged,
     pricesVersion: version(PRICES)
   };
 }

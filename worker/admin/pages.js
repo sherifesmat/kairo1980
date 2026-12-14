@@ -118,6 +118,13 @@ export const menuMoved = (title, path) => apology(title, 409,
 export const menuUnreadable = (title) => apology(title, 503,
   '<b>The menu cannot be read right now.</b> Nothing can be changed until it can. Try again in a minute.');
 
+/* A saved row that cannot be read in full. The way out is a press of its own and says what it
+   does: an ordinary save from here would throw away what nobody was shown. */
+export const menuDamaged = (title, what, action, base, button) => apology(title, 503,
+  `<b>The saved ${what} cannot be read.</b> Until that is settled the website takes no orders.</p>
+<form method="post" action="${action}"><input type="hidden" name="menu" value="${base}">
+<button type="submit">${button}</button></form><p>`);
+
 /* The login form.
 
    `autocomplete` is not decoration here: "username" and "current-password" are

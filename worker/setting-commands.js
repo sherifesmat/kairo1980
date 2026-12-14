@@ -229,23 +229,16 @@ function isCorrupt(w, key) {
   if (value === NOTHING) return true;
   if (value === null) return (w.rows.get(key)?.value ?? null) !== null;
   if (key === S.HOURS || key === S.PICKUP_HOURS) return !S.normaliseHours(value);
-  if (key === S.SOLDOUT) return !isObject(value);
-  if (key === S.ADDONS) return !isWholeAddons(value);
-  if (key === S.PRICES) return !isObject(value) || Object.keys(S.normalisePrices(value)).length !== Object.keys(value).length;
+  if ([S.SOLDOUT, S.ADDONS, S.PRICES].includes(key)) return !S.isWhole(key, value);
   if (key === S.MENU) return !!w.settings.menu?.broken;
   return !S.SHAPES[key](value);
 }
 
-/** Extras that are read as they were saved, with nothing left out on the way. */
-function isWholeAddons(value) {
-  const read = S.normaliseAddons(value);
-  return !!read && isObject(value.groups) && Object.keys(read.groups).length === Object.keys(value.groups).length;
-}
-
 async function world(env, all, readAt) {
   const settings = S.settingsFrom(all);
-  // A menu that cannot be read has no dishes to say anything about.
-  const data = settings.menu?.broken ? { dishes: new Map(), addonGroups: new Map() } : await menuData(env, settings);
+  // A menu that cannot be read has no dishes to say anything about. What lies over it and
+  // cannot be read is told as that, topic by topic (isCorrupt).
+  const data = settings.menu?.broken ? { dishes: new Map(), addonGroups: new Map() } : await menuData(env, { ...settings, damaged: [] });
   return {
     rows: new Map(all.map((r) => [r.key, r])),
     settings,

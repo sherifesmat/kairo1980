@@ -1444,6 +1444,39 @@
     });
   }
 
+  /* What a dish really costs, for search engines: one price where there is one, and where the
+     guest chooses, every make-up at exactly what it comes to, named as printed. Never a "from"
+     figure for the dish as a whole, and never the base alone while something is added to it.
+     More make-ups than anybody would read are not listed at all: nothing is better than a part,
+     and working them out would hold up the page. */
+  var MOST_OFFERS = 60;
+  function offersOf(node, price) {
+    var own = price ? Math.round(parseFloat(price) * 100) : 0;
+    var groups = [].map.call(node.querySelectorAll('.mchoices[data-group]'), function (g) {
+      return [].map.call(g.querySelectorAll('.mchoice[data-option]'), function (o) {
+        var label = o.querySelector('.mchoice-name');
+        var cents = Math.round(parseFloat(o.getAttribute('data-price')) * 100);
+        return { name: label ? label.textContent.trim() : o.getAttribute('data-option'), cents: cents > 0 ? cents : 0 };
+      });
+    });
+    var offer = function (cents, name) {
+      var one = { '@type': 'Offer', price: (cents / 100).toFixed(2), priceCurrency: 'EUR' };
+      if (name) one.name = name;
+      return one;
+    };
+    var same = groups.every(function (g) { return g.every(function (o) { return !o.cents; }); });
+    if (same) return own > 0 ? offer(own) : null;
+    if (groups.reduce(function (n, g) { return n * g.length; }, 1) > MOST_OFFERS) return null;
+    var combos = [{ names: [], cents: own }];
+    groups.forEach(function (g) {
+      combos = [].concat.apply([], g.map(function (o) {
+        return combos.map(function (c) { return { names: c.names.concat(o.name), cents: c.cents + o.cents }; });
+      }));
+    });
+    combos = combos.filter(function (c) { return c.cents > 0; });
+    return combos.length ? combos.map(function (c) { return offer(c.cents, c.names.join(', ')); }) : null;
+  }
+
   function buildMenuSchema() {
     var heads = document.querySelectorAll('.menu-section .cat-head');
     if (!heads.length) return null;
@@ -1461,33 +1494,8 @@
             var dish = { '@type': 'MenuItem', name: title.textContent.trim() };
             var desc = node.querySelector('.mdesc');
             if (desc) dish.description = desc.textContent.trim();
-            if (price) {
-              dish.offers = { '@type': 'Offer', price: price, priceCurrency: 'EUR' };
-            } else {
-              /* The KAIRO Bowl has no price of its own: one pick per group,
-                 added up — a base, plus a topping. Every make-up the guest can
-                 order is one offer at exactly what it costs, named as printed.
-                 Never a "from" figure invented for the dish as a whole. */
-              var combos = [{ names: [], cents: 0 }];
-              [].forEach.call(node.querySelectorAll('.mchoices[data-group]'), function (g) {
-                var next = [];
-                [].forEach.call(g.querySelectorAll('.mchoice[data-price]'), function (o) {
-                  var label = o.querySelector('.mchoice-name');
-                  var cents = Math.round(parseFloat(o.getAttribute('data-price')) * 100);
-                  combos.forEach(function (c) {
-                    next.push({ names: c.names.concat(label ? label.textContent.trim() : o.getAttribute('data-option')),
-                                cents: c.cents + cents });
-                  });
-                });
-                if (next.length) combos = next;
-              });
-              var offers = combos.filter(function (c) { return c.names.length && c.cents > 0; })
-                .map(function (c) {
-                  return { '@type': 'Offer', name: c.names.join(', '),
-                           price: (c.cents / 100).toFixed(2), priceCurrency: 'EUR' };
-                });
-              if (offers.length) dish.offers = offers;
-            }
+            var offers = offersOf(node, price);
+            if (offers) dish.offers = offers;
             var tag = node.querySelector('.tag');
             if (tag) dish.suitableForDiet = /vegan/i.test(tag.textContent)
               ? 'https://schema.org/VeganDiet'
@@ -1633,7 +1641,7 @@
     var item = p && items[p.dish];
     if (!item) return null;
     var unit = item.price || 0;
-    var own = [], extras = [], parts = [p.dish].concat(item.contains);
+    var own = [], extras = [], parts = withParts(p.dish);
     var used = {};
     var i, j, chosen;
 
@@ -1661,7 +1669,7 @@
           if (addon.refs.indexOf(ref) < 0 || !items[ref] || chosen.indexOf(ref) !== j || ref === p.dish) return false;
           if (!included) unit += items[ref].price;
           (included ? own : extras).push(itemName(ref));
-          parts.push(ref);
+          parts = parts.concat(withParts(ref));
         }
       }
       return true;
@@ -2046,43 +2054,50 @@
     });
   }
 
+  function rowOf(id) {
+    return document.querySelector('.mitem[data-item="' + id + '"]');
+  }
+
+  /* A dish and everything it is made of, all the way down: a plate made of a Menü made of a
+     sandwich is also that sandwich. Read from the page, not from the basket's item list: the
+     letters are drawn at boot before the basket is built, and on a page whose basket is
+     switched off it is never built at all. A part that is not there stays in the list, so that
+     whoever reads it finds out that something is not known. */
+  function withParts(id) {
+    var all = [id];
+    for (var i = 0; i < all.length; i++) {
+      var el = rowOf(all[i]);
+      if (el) words(el, 'data-contains').forEach(function (part) { if (all.indexOf(part) < 0) all.push(part); });
+    }
+    return all;
+  }
+
   /* A Menü declares no allergens of its own: it is its sandwich and its
      fries, and those rows already say what is in them. Retyping the list
-     onto the Menü is how the two would one day disagree. Anything still
-     pending in a part leaves the Menü pending too.
+     onto the Menü is how the two would one day disagree. A dish that names
+     both is both. Anything still pending in a part leaves the whole pending,
+     because a dish left without letters reads as "no declarable allergens" —
+     the one wrong answer here.
 
-     Read straight from the page, not from the basket's item list: the letters
-     are drawn at boot before the basket is built, and on a page whose basket
-     is switched off it is never built at all. A Menü left without letters
-     reads as "no declarable allergens" — the one wrong answer here.
-
-     An initial composition from the served declarations: once written, a
-     Menü's value is reused, not recomputed. Nothing changes a part's
-     allergens in the page today; if that ever happens, derived values must be
-     told apart from declared ones and worked out again. */
+     Worked out of what was served before anything is written, so no dish is
+     told from another one's half-finished answer. */
   function composeAllergens() {
-    var rows = {};
-    [].forEach.call(document.querySelectorAll('.mitem[data-item]'), function (el) {
-      rows[el.getAttribute('data-item')] = el;
-    });
-    Object.keys(rows).forEach(function (id) {
-      var el = rows[id];
-      var parts = words(el, 'data-contains');
-      if (!parts.length || el.hasAttribute('data-allergens')) return;
+    var told = [].map.call(document.querySelectorAll('.mitem[data-contains]'), function (el) {
       var found = [];
       var pending = false;
-      parts.forEach(function (part) {
-        // A part that is missing, or declares nothing at all, is not known —
-        // and neither is the Menü. Only an explicit empty declaration is none.
-        var raw = rows[part] ? rows[part].getAttribute('data-allergens') : null;
-        var declared = raw == null ? 'pending' : raw.trim();
-        if (declared === 'pending') pending = true;
-        else words(rows[part], 'data-allergens').forEach(function (a) {
-          if (found.indexOf(a) < 0) found.push(a);
-        });
+      withParts(el.getAttribute('data-item')).forEach(function (part, i) {
+        var row = rowOf(part);
+        if (i === 0 && !row.hasAttribute('data-allergens')) return;   // it is its parts
+        // A part that says nothing itself is its own parts, and those are in the list too.
+        if (row && !row.hasAttribute('data-allergens') && words(row, 'data-contains').length) return;
+        // Missing, or declaring nothing at all, is not known. Only an explicit empty one is none.
+        var raw = row ? row.getAttribute('data-allergens') : null;
+        if (raw == null || raw.trim() === 'pending') { pending = true; return; }
+        words(row, 'data-allergens').forEach(function (a) { if (found.indexOf(a) < 0) found.push(a); });
       });
-      el.setAttribute('data-allergens', pending ? 'pending' : found.join(' '));
+      return [el, pending ? 'pending' : found.join(' ')];
     });
+    told.forEach(function (one) { one[0].setAttribute('data-allergens', one[1]); });
   }
 
   /* --- allergens ----------------------------------------------------------
@@ -2174,6 +2189,7 @@
       if (el.getAttribute('data-caffeine')) anyCaffeine = true;
       renderCaffeine(el, L);
       renderAdditives(el, L);
+      renderPartNotices(el, L);
     });
 
     /* A dish with choices carries the letters of its base and topping
@@ -2192,6 +2208,8 @@
         name.parentNode.insertBefore(mark, name.nextSibling);
       }
       paint(mark, li.getAttribute('data-allergens'));
+      if (li.getAttribute('data-caffeine')) anyCaffeine = true;
+      noticeUnder(li, 'mchoice-notice', noticesOf(li, '', L));
     });
 
     renderLegend(L, used, anyPending, anyCaffeine);
@@ -2254,6 +2272,46 @@
     return declared.split(/\s+/).map(function (key) { return L.additive[key] || key; }).join(', ') + '.';
   }
 
+  /* Everything that has to be said of one thing besides its allergens: its additives, its
+     caffeine, what its maker warns of. `name` says what it is about, where that is not plain. */
+  function noticesOf(el, name, L) {
+    var out = [];
+    var say = function (text) { out.push((name ? name + ': ' : '') + text); };
+    if (words(el, 'data-additives').length) say(additivesText(el.getAttribute('data-additives').trim(), L));
+    if (el.getAttribute('data-caffeine')) say(caffeineText(el, L));
+    if (words(el, 'data-traces').length) say(tracesText(el, L));
+    return out;
+  }
+  function tracesText(el, L) {
+    return L.tracesByManufacturer + ' ' +
+      words(el, 'data-traces').map(function (key) { return L.allergen[key] || key; }).join(', ') + '.';
+  }
+  function noticeUnder(host, cls, texts) {
+    var p = host.querySelector('.' + cls);
+    if (!p && !texts.length) return;
+    if (!p) {
+      p = document.createElement('p');
+      p.className = cls;
+      host.appendChild(p);
+    }
+    p.textContent = texts.join(' ');
+  }
+  // A dish made of others is told with their notices, each under the name of what it belongs to.
+  function renderPartNotices(el, L) {
+    var texts = [];
+    withParts(el.getAttribute('data-item')).slice(1).forEach(function (part) {
+      var row = rowOf(part);
+      if (row) texts = texts.concat(noticesOf(row, rowName(row), L));
+    });
+    var name = el.querySelector('.mname');
+    if (name) noticeUnder(name.parentNode, 'mparts-notice', texts);
+  }
+  // The name from the translation attributes: painted text carries the allergen letters by now.
+  function rowName(el) {
+    var name = el.querySelector('.mname') || el.querySelector('.mchoice-name');
+    return name ? name.getAttribute('data-' + lang()) || name.getAttribute('data-de') || '' : '';
+  }
+
   /* What is in THIS bowl, with this drink and these sides: the dish without its
      alternatives, then each thing that was picked. Told before it goes in the
      basket and again in it. `parts` are ids as lineOf() lists them. Where the
@@ -2267,17 +2325,12 @@
       if (info.text === '*') unknown = true;
       info.keys.forEach(function (key) { found[key] = true; });
     };
-    parts.forEach(function (ref) {
+    parts.filter(function (ref, i) { return parts.indexOf(ref) === i; }).forEach(function (ref) {
       var colon = ref.indexOf(':');
       var el = colon > 0 ? (optionOf(ref.slice(0, colon), ref.slice(colon + 1)) || {}).el : items[ref] && items[ref].el;
       if (!el) { unknown = true; return; }
       take(el.hasAttribute('data-own-allergens') ? el.getAttribute('data-own-allergens') : el.getAttribute('data-allergens'));
-      var name = colon > 0 ? '' : itemName(ref) + ': ';
-      if (colon < 0 && words(el, 'data-additives').length) notices.push(name + additivesText(el.getAttribute('data-additives').trim(), L));
-      if (el.getAttribute('data-caffeine')) notices.push(name + caffeineText(el, L));
-      if (words(el, 'data-traces').length) {
-        notices.push(name + L.tracesByManufacturer + ' ' + words(el, 'data-traces').map(function (key) { return L.allergen[key] || key; }).join(', ') + '.');
-      }
+      noticesOf(el, rowName(el), L).forEach(function (text) { if (notices.indexOf(text) < 0) notices.push(text); });
     });
     var names = Object.keys(ALLERGEN_CODE).filter(function (key) { return found[key]; })
       .map(function (key) { return L.allergen[key] || key; });
@@ -2330,15 +2383,19 @@
      description. The name comes from the dish's translation attributes:
      its painted text carries the allergen letters by now. */
   function tracesHtml(L) {
-    var lang = (window.KairoLang && window.KairoLang.current) || 'de';
-    return [].map.call(document.querySelectorAll('.mitem[data-traces]'), function (el) {
-      var name = el.querySelector('.mname');
-      var title = name && (name.getAttribute('data-' + lang) || name.getAttribute('data-de'));
-      var keys = el.getAttribute('data-traces').trim().split(/\s+/).filter(Boolean);
-      if (!title || !keys.length) return '';
-      var words = keys.map(function (key) { return L.allergen[key] || key; }).join(', ');
-      return '<p class="legend-traces">' + escapeHtml(title) + ' — ' +
-        escapeHtml(L.tracesByManufacturer + ' ' + words) + '.</p>';
+    var line = function (title, el) {
+      return '<p class="legend-traces">' + escapeHtml(title) + ' — ' + escapeHtml(tracesText(el, L)) + '</p>';
+    };
+    return [].map.call(document.querySelectorAll('.mitem[data-item]'), function (el) {
+      var title = rowName(el);
+      if (!title) return '';
+      return withParts(el.getAttribute('data-item')).map(function (part, i) {
+        var row = rowOf(part);
+        if (!row || !words(row, 'data-traces').length) return '';
+        return line(i ? title + ' (' + rowName(row) + ')' : title, row);
+      }).concat([].map.call(el.querySelectorAll('.mchoice'), function (li) {
+        return words(li, 'data-traces').length ? line(title + ' (' + rowName(li) + ')', li) : '';
+      })).join('');
     }).join('');
   }
 
@@ -2556,10 +2613,10 @@
     if (!chooser.id) return;
     var item = items[chooser.id];
     var total = item.price || 0;
-    var parts = [chooser.id].concat(item.contains);
+    var parts = withParts(chooser.id);
     chooserSections(chooser.id).forEach(function (s) {
       var chosen = chosenIn(s.id);
-      chosen.forEach(function (o) { parts.push(s.kind === 'own' ? chooser.id + ':' + o : o); });
+      chosen.forEach(function (o) { parts = parts.concat(s.kind === 'own' ? [chooser.id + ':' + o] : withParts(o)); });
       s.options.forEach(function (o) { if (chosen.indexOf(o.id) >= 0) total += o.price; });
       if (s.kind !== 'extra') return;
       // "bis zu 3" is printed on the group, so the fourth box is visibly why.
@@ -5540,6 +5597,18 @@
     // never reach for the checkout: it is not the page the relaxed CSP names.
     var hasMenu = !!document.querySelector('.mitem[data-item]');
 
+    /* The page guests order from, even while its menu cannot be told: money already taken and an
+       order already sent are asked about all the same. There is nothing to put in a basket then,
+       and the basket from before stays stored, unread, until there is a menu again. */
+    var orderingPage = hasMenu || !!document.querySelector('#speisekarte .menu-section');
+    if (CFG.order.cartEnabled && orderingPage && !hasMenu) {
+      buildPanel();
+      wireEvents();
+      renderOrdering();
+      recoverPayment();
+      resumeCheckout();
+    }
+
     if (CFG.order.cartEnabled && hasMenu) {
       collectItems();
       loadCart();
@@ -5570,7 +5639,7 @@
         paint();
         paintChooser();
         tellOldMenu();
-      }
+      } else if (CFG.order.cartEnabled && orderingPage) paint();
     });
 
     // Keep "open now" honest on a tab left open across closing time — and the

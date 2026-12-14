@@ -22,6 +22,7 @@
        charged nothing (KBOSS DELIVERY_PRICING round 20). */
 
 import { CONFIG, menuData, revisionNow, effectiveMenu, effectiveSoldOut, zoneFor } from './site-data.js';
+import { menuIsTold } from './menu-document.js';
 import { readSettings, forgetCache, MENU, PRICES, ADDONS } from './settings.js';
 
 export const MAX_ITEMS = 200;
@@ -71,7 +72,7 @@ export async function quote(env, req) {
      have shown a price the restaurant set at /admin; the defaults are not the
      same claim. The guest is offered the way this site always offers when a
      payment cannot be taken: send the order and pay on arrival. */
-  if (unreadable || settings.menu?.broken) {
+  if (unreadable || !menuIsTold(settings)) {
     throw new PricingError('prices_unavailable', 'Prices cannot be confirmed right now.');
   }
   /* The guest orders from the menu they read: its prices, and what it said is in a dish. A
