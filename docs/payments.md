@@ -228,8 +228,11 @@ the guest sees at each step, and what reaches the restaurant afterwards.
 ## Refunds
 
 A refund is made in PayPal, never here. Its webhook writes one row in `payment_refunds`:
-PayPal's own id for the refund, the amount, and the moment the money went back by PayPal's
-clock. `payments.status` and `refunded_amount` follow from that row (migration 0013), and
+PayPal's own id for the refund, the amount, and the moment it completed by PayPal's clock
+(`update_time`; `create_time` is when it was asked for). Every name in the message, our own
+payment id, the capture and PayPal's order, must mean the same payment. `payments.status` and `refunded_amount` follow from that row (migration 0013), and
 PayPal is told "received" only once it is written. A message that does not plainly say all of
 that is kept in `payment_refund_problems` and changes no figure: the orders report then says
-`refunds.complete: false` for that order.
+`refunds.complete: false` for that order. Where the payment or its capture is not written down
+here yet, PayPal is asked to send it again (503), and the problem is explained once the refund
+is recorded.

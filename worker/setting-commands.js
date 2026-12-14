@@ -56,7 +56,8 @@ export const LATE = Symbol('that moment has passed');
      restsOn(w)      the other rows its effect depends on
      now(w)          the value in force, in the words of the command; null for none
      read(value, w)  the value as it is to be stored, `null` for no row, or why not
-     ends(stored)    the moment it is over, which must still be ahead when it is written
+     ends(stored)    the moment it could not be decided any more, or is over: it must still be
+                     ahead, by the database's clock, when it is written
    `w` is the world as one statement read it: raw rows, settings, menu and the database's clock. */
 export const TOPICS = {
   ordering: {
@@ -88,10 +89,11 @@ export const TOPICS = {
       const [from, until] = [Date.parse(value.from), Date.parse(value.until)];
       if (until <= at) return LATE;
       // From the press, and the press was just now: not an evening planned for another day.
-      if (from > at + 5 * MINUTE || from < at - HOUR || until > from + LATER_AT_MOST) return BAD;
+      if (from > at + 5 * MINUTE || from <= at - HOUR) return BAD;
+      if (until < from + MINUTE || until > from + LATER_AT_MOST) return BAD;
       return { from: value.from, until: value.until };
     },
-    ends: (stored) => stored.until
+    ends: (stored) => new Date(Math.min(Date.parse(stored.until), Date.parse(stored.from) + HOUR)).toISOString()
   },
 
   driver: {
@@ -132,7 +134,9 @@ export const TOPICS = {
       if (value.until <= dayOf(at)) return LATE;
       const days = (Date.parse(value.until) - Date.parse(value.from)) / DAY;
       return days > 0 && days <= S.HOLIDAY_MAX_DAYS ? { from: value.from, until: value.until } : BAD;
-    }
+    },
+    // The day we are back must still be to come: until the midnight it begins with.
+    ends: (stored) => new Date(exactInstant(stored.until, '00:00')).toISOString()
   },
 
   hours: {

@@ -78,6 +78,7 @@ const isOrderId = (v) => typeof v === 'string' && /^[\w-]{1,64}$/.test(v);
 const isRevision = (v) => Number.isInteger(v) && v >= 0 && v <= 999999999;
 
 const PREVIEW = { orderId: isOrderId };
+const WITH_REFUNDS = { refunds: (v) => v === true };
 const CONFIRM = { ...PREVIEW, commandId: isUuid, expectedRevision: isRevision };
 const RESTORE = {
   ...CONFIRM,
@@ -85,8 +86,9 @@ const RESTORE = {
 };
 const CANCEL = { ...RESTORE, reason: (v) => typeof v === 'string' && Object.hasOwn(REASONS, v) };
 
-/** The body when it has exactly these fields, each as it must be; otherwise null. */
-export async function commandIn(request, fields, most = MAX_BYTES) {
+/** The body when it has exactly these fields, each as it must be; otherwise null. `may` are
+ *  fields that can be left out. */
+export async function commandIn(request, fields, most = MAX_BYTES, may = {}) {
   const type = (request.headers.get('content-type') || '').toLowerCase().replace(/\s/g, '');
   if (type !== 'application/json' && type !== 'application/json;charset=utf-8') return null;
   const text = await boundedText(request, most);
@@ -94,9 +96,11 @@ export async function commandIn(request, fields, most = MAX_BYTES) {
   let body;
   try { body = JSON.parse(text); } catch { return null; }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
-  if (Object.keys(body).sort().join() !== [...Object.keys(fields), 'version'].sort().join()) return null;
+  const given = Object.entries(may).filter(([name]) => Object.hasOwn(body, name));
+  const all = { ...fields, ...Object.fromEntries(given) };
+  if (Object.keys(body).sort().join() !== [...Object.keys(all), 'version'].sort().join()) return null;
   if (body.version !== 1) return null;
-  return Object.entries(fields).every(([name, fits]) => fits(body[name])) ? body : null;
+  return Object.entries(all).every(([name, fits]) => fits(body[name])) ? body : null;
 }
 
 /* The receipt, only while the order stands where the owner saw it and can be confirmed.
@@ -199,9 +203,14 @@ const paymentJson = (column) => `CASE WHEN o.${column} IS NULL THEN NULL ELSE CO
                      'refunded', refunded_amount, 'currency', currency, 'failure_code', failure_code)
     FROM payments WHERE id = o.${column}), '{}') END`;
 
-/* Whether every refund of the order's payment is known with its day. Putting the order back
-   brings the sale back and leaves each refund on its own day, so it needs all of them. */
+/* Whether every refund of the order's payment is known with its day. Taking the sale out, or
+   bringing it back, moves each refund's own day too, so both need all of them. */
 const REFUNDS_TOLD = `COALESCE((SELECT ${REFUNDS_COMPLETE} FROM payments p WHERE p.id = o.payment_id), 1)`;
+/* The payment and its refunds in one line: whether all are known, and how many there are. A
+   refund is never changed or deleted (migration 0013), so as many are the very same ones. */
+const MONEY_STATE = `(${PAYMENT_STATE} || '|r' || ${REFUNDS_TOLD} || ':' || (
+  SELECT COUNT(*) FROM payment_refunds WHERE payment_id = o.payment_id))`;
+const saysRefunds = (state) => /\|r[01]:\d+$/.test(state);
 
 /* The order and its money as they stand, in one row, on the database's clock. */
 const cancelReadBack = (db, orderId, commandId) => db.prepare(
@@ -211,6 +220,7 @@ const cancelReadBack = (db, orderId, commandId) => db.prepare(
           o.id, o.revision, o.cancelled_at, o.fulfilment_source, o.created_at, o.total, o.pay_method,
           ${paymentJson('payment_id')} AS verified, ${paymentJson('claimed_payment_id')} AS claimed,
           CASE WHEN o.id IS NOT NULL THEN ${PAYMENT_STATE} END AS payment_state,
+          CASE WHEN o.id IS NOT NULL THEN ${MONEY_STATE} END AS money_state,
           ${ALL_RETURNED} AS all_returned, ${DB_NOW} AS read_at,
           (SELECT ${REFUNDS_JSON} FROM payments p WHERE p.id = o.payment_id) AS refunds,
           ${REFUNDS_TOLD} AS refunds_complete,
@@ -250,15 +260,26 @@ function cancelFacts(row) {
   };
 }
 
+/* The same with each refund and its day, and `payment.state` saying them too. */
+function moneyFacts(row) {
+  const facts = cancelFacts(row);
+  if (!facts.order) return { ...facts, refunds: null };
+  facts.payment.state = row.money_state;
+  return { ...facts, refunds: { complete: !!row.refunds_complete, items: JSON.parse(row.refunds || '[]') } };
+}
+
 /** How an order and its payment stand, for the owner to look at before deciding. Writes
- *  nothing. `payment.state` comes back with the decision. */
+ *  nothing. `payment.state` comes back with the decision. Asked with `refunds: true`, it shows
+ *  every refund as well and binds the decision to them; asked without, as KBOSS did before, it
+ *  answers in the words of then. */
 export async function cancelPreview(request, env) {
-  const asked = await commandIn(request, PREVIEW);
+  const asked = await commandIn(request, PREVIEW, MAX_BYTES, WITH_REFUNDS);
   if (!asked) return refusal(400, 'bad_command', 'The question is not in the agreed form.');
   const { results } = await cancelReadBack(env.DB, asked.orderId, '').all();
-  const facts = cancelFacts(results[0]);
+  const facts = (asked.refunds ? moneyFacts : cancelFacts)(results[0]);
   if (!facts.order) return refusal(404, 'unknown_order', 'There is no such order.', facts);
-  return { status: 200, body: { version: 1, outcome: 'preview', ...facts } };
+  const unclear = asked.refunds ? { unclear: facts.refunds.complete ? null : 'refunds_unresolved' } : {};
+  return { status: 200, body: { version: 1, outcome: 'preview', ...facts, ...unclear } };
 }
 
 const cancelReceipt = (db, { commandId, orderId, expectedRevision, reason, expectedPayment }) => db.prepare(
@@ -267,7 +288,8 @@ const cancelReceipt = (db, { commandId, orderId, expectedRevision, reason, expec
    SELECT ?1, o.id, 'cancel', o.revision, o.revision + 1, ${DB_NOW}, ?4, ?5
      FROM orders o
     WHERE o.id = ?2 AND o.revision = ?3 AND o.cancelled_at IS NULL AND o.fulfilment_source IS NULL
-      AND NOT ${ALL_RETURNED} AND ${PAYMENT_STATE} = ?5
+      AND NOT ${ALL_RETURNED} AND ${REFUNDS_TOLD}
+      AND ${saysRefunds(expectedPayment) ? MONEY_STATE : PAYMENT_STATE} = ?5
       AND NOT EXISTS (SELECT 1 FROM order_commands WHERE command_id = ?1)`
 ).bind(commandId, orderId, expectedRevision, reason, expectedPayment);
 
@@ -280,6 +302,7 @@ export async function cancelled(request, env) {
   const command = await commandIn(request, CANCEL);
   if (!command) return refusal(400, 'bad_command', 'The command is not in the agreed form.');
   const { commandId, orderId, expectedRevision, reason, expectedPayment } = command;
+  const withRefunds = saysRefunds(expectedPayment);
 
   const results = await env.DB.batch([
     cancelReceipt(env.DB, command),
@@ -290,7 +313,7 @@ export async function cancelled(request, env) {
     cancelReadBack(env.DB, orderId, commandId)
   ]);
   const row = results[2].results[0];
-  const facts = { commandId, ...cancelFacts(row), receipt: null };
+  const facts = { commandId, ...(withRefunds ? moneyFacts : cancelFacts)(row), receipt: null };
   const no = (code, message) => refusal(409, code, message, facts);
 
   if (row.c_order !== null) {
@@ -298,7 +321,7 @@ export async function cancelled(request, env) {
       && row.c_reason === reason && row.c_payment === expectedPayment;
     if (!same) {
       return refusal(409, 'command_reused', 'This command was already used for something else.',
-        { ...facts, order: null, payment: null });
+        { ...facts, order: null, payment: null, ...(withRefunds ? { refunds: null } : {}) });
     }
     return { status: 200, body: { version: 1, outcome: 'applied', ...facts, receipt: {
       orderId: row.c_order, action: 'cancel', reason: row.c_reason, expectedRevision: row.c_expected,
@@ -310,7 +333,10 @@ export async function cancelled(request, env) {
   if (facts.order.cancelled) return { status: 200, body: { version: 1, outcome: 'already', ...facts } };
   if (facts.order.fulfilled) return no('delivered', 'The order was delivered. Nothing was written.');
   if (row.all_returned) return no('refunded', 'The whole payment was returned. Nothing was written.');
-  if (row.payment_state !== expectedPayment) {
+  const moved = facts.payment.state !== expectedPayment;
+  // A KBOSS from before refunds had days knows only "changed", so it hears that where it is true.
+  if (!row.refunds_complete && (withRefunds || !moved)) return no('refunds_unresolved', UNCLEAR.refunds_unresolved);
+  if (moved) {
     return no('payment_changed', 'The payment changed meanwhile. Nothing was written.');
   }
   throw new Error('a command that could be applied was not');
@@ -326,15 +352,6 @@ const backReceipt = (db, { commandId, orderId, expectedRevision, expectedPayment
     WHERE o.id = ?2 AND o.revision = ?3 AND ${NEEDS[action]} ${also}
       AND NOT EXISTS (SELECT 1 FROM order_commands WHERE command_id = ?1)`
 ).bind(commandId, orderId, expectedRevision, expectedPayment);
-
-/* The order as it stands, its money, and each refund with its day: what the owner is shown
-   before putting it back. `payment.state` says the refunds too. */
-function restoreFacts(row) {
-  const facts = cancelFacts(row);
-  if (!facts.order) return { ...facts, refunds: null };
-  facts.payment.state = `${row.payment_state}|r${row.refunds_complete}`;
-  return { ...facts, refunds: { complete: !!row.refunds_complete, items: JSON.parse(row.refunds || '[]') } };
-}
 
 /** Why this order's money is too unclear to say what putting it back would do; null if it is
  *  clear. Money that went back with its days known is clear: it stays gone. */
@@ -356,7 +373,7 @@ export async function restorePreview(request, env) {
   const asked = await commandIn(request, PREVIEW);
   if (!asked) return refusal(400, 'bad_command', 'The question is not in the agreed form.');
   const { results } = await cancelReadBack(env.DB, asked.orderId, '').all();
-  const facts = restoreFacts(results[0]);
+  const facts = moneyFacts(results[0]);
   if (!facts.order) return refusal(404, 'unknown_order', 'There is no such order.', facts);
   return { status: 200, body: { version: 1, outcome: 'preview', ...facts, unclear: unclear(facts) } };
 }
@@ -370,18 +387,18 @@ export async function restored(request, env) {
 
   // Asked first, because whether the money is clear is judged here and not in SQL. The database
   // compares the very line that was judged again, so nothing can have moved in between.
-  const seen = restoreFacts((await cancelReadBack(env.DB, orderId, commandId).all()).results[0]);
+  const seen = moneyFacts((await cancelReadBack(env.DB, orderId, commandId).all()).results[0]);
   const clear = !!seen.order && !unclear(seen) && seen.payment.state === expectedPayment;
   const results = await env.DB.batch([
     backReceipt(env.DB, command, 'restore',
-      `AND ${clear ? '1' : '0'} = 1 AND (${PAYMENT_STATE} || '|r' || ${REFUNDS_TOLD}) = ?4`),
+      `AND ${clear ? '1' : '0'} = 1 AND ${MONEY_STATE} = ?4`),
     transitionStatement(env.DB, {
       id: orderId, revision: expectedRevision, action: 'restore', source: 'owner_admin', command: commandId
     }),
     cancelReadBack(env.DB, orderId, commandId)
   ]);
   const row = results[2].results[0];
-  const facts = { commandId, ...restoreFacts(row), receipt: null };
+  const facts = { commandId, ...moneyFacts(row), receipt: null };
   const no = (code, message) => refusal(409, code, message, facts);
 
   if (row.c_order !== null) {

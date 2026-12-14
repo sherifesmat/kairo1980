@@ -66,7 +66,7 @@
   }
  },
  {
-  "name": "cancelled preview",
+  "name": "cancelled preview, as before refunds had days",
   "path": "/api/commands/orders/cancelled/preview",
   "request": {
    "version": 1,
@@ -101,6 +101,53 @@
   }
  },
  {
+  "name": "cancelled preview",
+  "path": "/api/commands/orders/cancelled/preview",
+  "request": {
+   "version": 1,
+   "orderId": "o-1",
+   "refunds": true
+  },
+  "status": 200,
+  "answer": {
+   "version": 1,
+   "outcome": "preview",
+   "order": {
+    "id": "o-1",
+    "revision": 0,
+    "cancelled": false,
+    "fulfilled": false,
+    "placedAt": "2026-11-27T17:05:00.000Z",
+    "total": 2200,
+    "payMethod": "online"
+   },
+   "payment": {
+    "verified": {
+     "status": "partially_refunded",
+     "captured": true,
+     "amount": 2200,
+     "refunded": 650,
+     "currency": "EUR",
+     "money": "manual"
+    },
+    "claimed": null,
+    "state": "partially_refunded:1:2200:650:eur:0|none|2200|r1:1"
+   },
+   "readAt": "2026-12-14T12:00:00.000Z",
+   "refunds": {
+    "complete": true,
+    "items": [
+     {
+      "key": "00000900-1111-4111-8111-111111111111",
+      "amount": 650,
+      "at": "2026-11-28T11:00:00.000Z"
+     }
+    ]
+   },
+   "unclear": null
+  }
+ },
+ {
   "name": "cancelled",
   "path": "/api/commands/orders/cancelled",
   "request": {
@@ -108,7 +155,7 @@
    "commandId": "00000003-1111-4111-8111-111111111111",
    "orderId": "o-1",
    "expectedRevision": 0,
-   "expectedPayment": "partially_refunded:1:2200:650:eur:0|none|2200",
+   "expectedPayment": "partially_refunded:1:2200:650:eur:0|none|2200|r1:1",
    "reason": "closed"
   },
   "status": 200,
@@ -135,9 +182,19 @@
      "money": "manual"
     },
     "claimed": null,
-    "state": "partially_refunded:1:2200:650:eur:0|none|2200"
+    "state": "partially_refunded:1:2200:650:eur:0|none|2200|r1:1"
    },
    "readAt": "2026-12-14T12:00:00.000Z",
+   "refunds": {
+    "complete": true,
+    "items": [
+     {
+      "key": "00000900-1111-4111-8111-111111111111",
+      "amount": 650,
+      "at": "2026-11-28T11:00:00.000Z"
+     }
+    ]
+   },
    "receipt": {
     "orderId": "o-1",
     "action": "cancel",
@@ -178,7 +235,7 @@
      "money": "manual"
     },
     "claimed": null,
-    "state": "partially_refunded:1:2200:650:eur:0|none|2200|r1"
+    "state": "partially_refunded:1:2200:650:eur:0|none|2200|r1:1"
    },
    "readAt": "2026-12-14T12:00:00.000Z",
    "refunds": {
@@ -202,7 +259,7 @@
    "commandId": "00000004-1111-4111-8111-111111111111",
    "orderId": "o-1",
    "expectedRevision": 1,
-   "expectedPayment": "partially_refunded:1:2200:650:eur:0|none|2200|r1"
+   "expectedPayment": "partially_refunded:1:2200:650:eur:0|none|2200|r1:1"
   },
   "status": 200,
   "answer": {
@@ -228,7 +285,7 @@
      "money": "manual"
     },
     "claimed": null,
-    "state": "partially_refunded:1:2200:650:eur:0|none|2200|r1"
+    "state": "partially_refunded:1:2200:650:eur:0|none|2200|r1:1"
    },
    "readAt": "2026-12-14T12:00:00.000Z",
    "refunds": {

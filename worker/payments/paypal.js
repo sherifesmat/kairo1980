@@ -306,8 +306,10 @@ export function identifyEvent(event) {
 export function refundIn(event) {
   const r = event?.resource || {};
   const value = r.amount?.value;
-  const at = typeof r.create_time === 'string' && /(Z|[+-]\d{2}:\d{2})$/.test(r.create_time)
-    ? Date.parse(r.create_time) : NaN;
+  // `create_time` is when the refund was asked for; one that had to wait went back later. A
+  // completed refund was last changed when it completed, and that is the day it went back.
+  const at = typeof r.update_time === 'string' && /(Z|[+-]\d{2}:\d{2})$/.test(r.update_time)
+    ? Date.parse(r.update_time) : NaN;
   const cents = typeof value === 'string' && /^\d{1,6}\.\d{2}$/.test(value) ? Number(value.replace('.', '')) : 0;
   return {
     reversal: event?.event_type === 'PAYMENT.CAPTURE.REVERSED',
@@ -315,8 +317,7 @@ export function refundIn(event) {
     refundId: typeof r.id === 'string' && r.id.length <= 64 ? r.id : null,
     amount: cents,
     currency: r.amount?.currency_code ?? null,
-    // A moment ahead is the two clocks; more is not a time anything happened at.
-    at: Number.isFinite(at) && at <= Date.now() + 300000 ? new Date(at).toISOString() : null,
+    at: Number.isFinite(at) ? new Date(at).toISOString() : null,
     // The capture it came out of, for a resource that does not carry our own id.
     captureId: (r.links || []).filter((l) => l?.rel === 'up')
       .map((l) => /\/captures\/([\w-]{1,64})$/.exec(String(l.href))?.[1]).find(Boolean) ?? null

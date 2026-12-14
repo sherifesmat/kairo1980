@@ -223,6 +223,8 @@ test('what is not exactly the agreed form, or not a value for it, writes nothing
     ['ordering', { open: false, reason: null, until, named: false }], ['ordering', { open: false, reason: null, until: inMs(93 * 24 * HOUR), named: true }],
     ['ordering', { open: false, reason: null, until: until.slice(0, 19), named: true }],
     ['extension', { until }], ['extension', { from: inMs(0), until: inMs(9 * HOUR) }], ['extension', { from: inMs(2 * HOUR), until: inMs(3 * HOUR) }],
+    ['extension', { from: inMs(4 * 60000), until: inMs(2 * 60000) }], ['extension', { from: inMs(60000), until: inMs(60000) }],
+    ['extension', { from: inMs(60000), until: inMs(61000) }], ['extension', { from: inMs(-2 * HOUR), until: inMs(HOUR) }],
     ['driver', { day: '2026-02-30', from: '', until }], ['driver', { day: dayOf(), from: '', until }],
     ['driver', { day: dayOf(Date.now() + 48 * HOUR), from: '', until: new Date(nextMidnight()).toISOString() }],
     ['driver', { day: dayOf(), from: '1800', until: new Date(nextMidnight()).toISOString() }],
@@ -243,6 +245,39 @@ test('what is not exactly the agreed form, or not a value for it, writes nothing
     assert.deepEqual(said(await set(env, topic, value)), [409, 'expired'], topic);
   }
   assert.equal(receipts(env).length, 0);
+});
+
+/* The database's clock as the write sees it, moved on since everything was read. */
+function writtenAt(env, instant) {
+  const prepare = env.DB.prepare;
+  env.DB.prepare = (sql) => prepare(sql.startsWith('INSERT INTO setting_commands')
+    ? sql.replaceAll("strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", `'${new Date(instant).toISOString()}'`) : sql);
+  return () => { env.DB.prepare = prepare; };
+}
+
+test('what was right when it was read and is not any more when it is written is not set', async () => {
+  const midnight = nextMidnight();
+  const tomorrow = dayOf(midnight + HOUR);
+  for (const [topic, value, at] of [
+    // Back tomorrow, saved a moment after midnight: a holiday that is over.
+    ['holiday', { from: dayOf(Date.now() - 48 * HOUR), until: tomorrow }, midnight],
+    ['driver', { day: dayOf(), from: '', until: new Date(midnight).toISOString() }, midnight],
+    ['ordering', { open: false, reason: null, until: new Date(midnight).toISOString(), named: false }, midnight + 1],
+    ['extension', { from: inMs(-HOUR / 2), until: inMs(6 * HOUR) }, Date.now() + HOUR / 2 + 1000]
+  ]) {
+    const env = setUp();
+    const back = writtenAt(env, at);
+    assert.deepEqual([...said(await set(env, topic, value)), receipts(env).length], [409, 'expired', 0], topic);
+    back();
+    // A moment earlier it is, and its old receipt is still given long after it is over.
+    const id = uuid();
+    const expectedState = (await look(env)).look.topics[topic].state;
+    const just = writtenAt(env, Math.min(at, midnight) - 5000);
+    assert.deepEqual(said(await set(env, topic, value, { commandId: id, expectedState })), [200, 'applied'], topic);
+    just();
+    writtenAt(env, at + 400 * HOUR);
+    assert.deepEqual([...said(await set(env, topic, value, { commandId: id, expectedState })), receipts(env).length], [200, 'applied', 1], topic);
+  }
 });
 
 test('a moment that passes between the look and the write is not set', async () => {

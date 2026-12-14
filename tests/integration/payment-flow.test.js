@@ -451,7 +451,7 @@ test('a refund webhook is carried into the books', async (t) => {
   await worker.fetch(post(`/api/payments/${payment.id}/capture`), env, c);
 
   const event = refundEvent({
-    paymentId: payment.id, amount: 1000, orderId: 'PP-ORDER-1'
+    paymentId: payment.id, amount: 1000, orderId: 'PP-ORDER-1', at: new Date().toISOString()
   });
   await worker.fetch(post('/api/webhooks/paypal', event, webhookHeaders()), env, c);
   await c.settled();

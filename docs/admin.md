@@ -172,7 +172,8 @@ is done here, on the orders page; everything on this page keeps working without 
 same key **and** `COMMAND_CANCEL` set to `on`, because it takes an order out of the sales;
 without that it answers 503 `cancel_off`, whatever the key. `…/cancelled/preview` shows the
 order and its payment first and writes nothing; the cancellation is done only while both
-are still as shown. The reason is one of a fixed list. **It returns no money and tells
+are still as shown. Asked with `refunds: true` the preview shows every refund too, and the
+decision is bound to them; while one of them is unexplained nothing is cancelled. The reason is one of a fixed list. **It returns no money and tells
 nobody.**
 
 `…/orders/restored` puts a cancelled order back and `…/orders/retracted` takes a

@@ -187,7 +187,7 @@ export function webhookEvent({ id = 'WH-1', type = 'PAYMENT.CAPTURE.COMPLETED',
 
 /** PayPal telling us money went back: the REFUND is the resource, with its own id and time. */
 export function refundEvent({ id = 'WH-R', refundId = 'REF-1', paymentId = null, orderId = null,
-  captureId = 'CAP-1', amount = 1000, currency = 'EUR', at = '2026-12-01T10:15:30Z',
+  captureId = 'CAP-1', amount = 1000, currency = 'EUR', at = '2026-12-01T10:15:30Z', asked = at,
   status = 'COMPLETED', type = 'PAYMENT.CAPTURE.REFUNDED' } = {}) {
   return {
     id,
@@ -197,7 +197,8 @@ export function refundEvent({ id = 'WH-R', refundId = 'REF-1', paymentId = null,
       status,
       custom_id: paymentId,
       amount: amount === null ? undefined : { value: (amount / 100).toFixed(2), currency_code: currency },
-      create_time: at,
+      create_time: asked,
+      update_time: at,
       links: [{ rel: 'up', href: `https://api.paypal.com/v2/payments/captures/${captureId}` }],
       supplementary_data: { related_ids: { order_id: orderId } }
     }

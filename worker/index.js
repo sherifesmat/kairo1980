@@ -951,13 +951,7 @@ async function webhook(request, env, ctx, providerName) {
   /* Money going back is written down before PayPal is told "received": acknowledged first, a
      crash in between would lose it for good. The refund's own id makes a repeat harmless. */
   if (['PAYMENT.CAPTURE.REFUNDED', 'PAYMENT.CAPTURE.REVERSED'].includes(event.event_type)) {
-    const ids = provider.identifyEvent(event);
-    const { captureId } = provider.refundIn(event);
-    const payment = (ids.paymentId && await store.get(env.DB, ids.paymentId))
-      || (captureId && await store.getByCapture(env.DB, provider.name, captureId))
-      || (ids.providerOrderId && await store.getByProviderOrder(env.DB, provider.name, ids.providerOrderId))
-      || null;
-    if (!await recordRefund(env, provider, event, payment)) {
+    if (!await recordRefund(env, provider, event)) {
       return fail(503, 'too_early', 'Please send this again later.');
     }
   }

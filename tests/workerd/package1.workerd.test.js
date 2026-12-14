@@ -51,7 +51,7 @@ before(async () => {
   await open();
   await env.DB.prepare(`INSERT INTO payments (id, reference, provider, status, amount, subtotal, order_type, lines, capture_id,
       created_at, updated_at, captured_at)
-    VALUES ('pay-1', 'W1', 'paypal', 'captured', 2200, 2200, 'pickup', '[]', 'CAP-1', datetime('now'), datetime('now'), datetime('now'))`).run();
+    VALUES ('pay-1', 'W1', 'paypal', 'captured', 2200, 2200, 'pickup', '[]', 'CAP-1', datetime('now'), datetime('now'), '2026-11-27T17:05:00.000Z')`).run();
   for (const id of ['w-1', 'w-2']) {
     await env.DB.prepare(`INSERT INTO orders (id, reference, order_type, pay_method, lines, subtotal, total, created_at, payment_id)
       VALUES (?1, ?1, 'pickup', 'online', '[]', 2200, 2200, datetime('now'), ?2)`).bind(id, id === 'w-1' ? 'pay-1' : null).run();
@@ -120,7 +120,7 @@ test('a setting: applied once, replayed, and not over a press at /admin', async 
 
 test('a refund counts once, then the order is put back and "delivered" is taken back', async () => {
   const pay = (await rows("SELECT * FROM payments WHERE id = 'pay-1'"))[0];
-  const refund = (id, refundId, amount) => recordRefund(env, paypal, refundEvent({ id, refundId, amount }), pay);
+  const refund = (id, refundId, amount) => recordRefund(env, paypal, refundEvent({ id, refundId, amount, paymentId: pay.id }));
   assert.deepEqual(await Promise.all([refund('WH-1', 'R-1', 650), refund('WH-2', 'R-1', 650), refund('WH-3', 'R-2', 100)]), [true, true, true]);
   assert.deepEqual(await rows("SELECT status, refunded_amount FROM payments"), [{ status: 'partially_refunded', refunded_amount: 750 }]);
   assert.equal((await rows("SELECT * FROM payment_events WHERE event_type LIKE 'payment.%refunded'")).length, 2);
@@ -128,7 +128,7 @@ test('a refund counts once, then the order is put back and "delivered" is taken 
 
   const preview = (await ask(restorePreview, { orderId: 'w-1' })).body;
   assert.deepEqual([preview.unclear, preview.payment.state, preview.refunds.items.length],
-    [null, 'partially_refunded:1:2200:750:eur:0|none|2200|r1', 2]);
+    [null, 'partially_refunded:1:2200:750:eur:0|none|2200|r1:2', 2]);
   const back = await ask(restored, { commandId: uuid(20), orderId: 'w-1', expectedRevision: 1, expectedPayment: preview.payment.state });
   assert.deepEqual([back.body.outcome, back.body.order.cancelled], ['applied', false]);
   const open2 = await ask(retracted, { commandId: uuid(21), orderId: 'w-2', expectedRevision: 1 });

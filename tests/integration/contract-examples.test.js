@@ -66,7 +66,8 @@ async function exchanges(t) {
 
   await post('delivered', 'orders/delivered', { commandId: id(1), orderId: 'o-2', expectedRevision: 0 });
   await post('retracted', 'orders/retracted', { commandId: id(2), orderId: 'o-2', expectedRevision: 1 });
-  const before = await post('cancelled preview', 'orders/cancelled/preview', { orderId: 'o-1' });
+  await post('cancelled preview, as before refunds had days', 'orders/cancelled/preview', { orderId: 'o-1' });
+  const before = await post('cancelled preview', 'orders/cancelled/preview', { orderId: 'o-1', refunds: true });
   await post('cancelled', 'orders/cancelled', { commandId: id(3), orderId: 'o-1', expectedRevision: 0,
     expectedPayment: before.payment.state, reason: 'closed' });
   const back = await post('restored preview', 'orders/restored/preview', { orderId: 'o-1' });

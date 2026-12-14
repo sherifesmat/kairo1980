@@ -173,7 +173,8 @@ CREATE TABLE payment_refunds (
   currency           TEXT    NOT NULL CHECK (currency = 'EUR'),
   at                 TEXT    NOT NULL CHECK (strftime('%Y-%m-%dT%H:%M:%fZ', at) IS at),
   recorded_at        TEXT    NOT NULL CHECK (strftime('%Y-%m-%dT%H:%M:%fZ', recorded_at) IS recorded_at),
-  UNIQUE (provider, provider_refund_id)
+  UNIQUE (provider, provider_refund_id),
+  CHECK (at <= recorded_at)
 );
 CREATE INDEX idx_payment_refunds_payment ON payment_refunds (payment_id);
 
@@ -183,6 +184,7 @@ BEGIN
    WHERE NOT EXISTS (SELECT 1 FROM payments p
      WHERE p.id = NEW.payment_id AND p.provider = NEW.provider AND p.currency = NEW.currency
        AND p.captured_at IS NOT NULL AND p.status IN ('captured', 'partially_refunded')
+       AND NEW.at >= strftime('%Y-%m-%dT%H:%M:%fZ', p.captured_at)
        AND p.refunded_amount + NEW.amount <= p.amount);
 END;
 CREATE TRIGGER a_refund_is_the_change AFTER INSERT ON payment_refunds
@@ -199,17 +201,21 @@ CREATE TRIGGER payment_refunds_are_never_deleted BEFORE DELETE ON payment_refund
 BEGIN SELECT RAISE(ABORT, 'payment_refunds is append-only'); END;
 
 -- What the provider said about money going back that could not be taken as a refund: no amount,
--- another currency, more than was paid, a payment nobody knows, a reversal. Kept, never guessed
+-- another currency, more than was paid, a payment nobody knows, names that mean two payments,
+-- a reversal. Kept, never guessed
 -- at, and the reason the books call that order's refunds incomplete until it is explained.
 CREATE TABLE payment_refund_problems (
-  event_key          TEXT PRIMARY KEY,
+  event_key          TEXT NOT NULL,
   payment_id         TEXT REFERENCES payments (id),
   provider           TEXT NOT NULL,
   provider_refund_id TEXT CHECK (provider_refund_id IS NULL OR length(provider_refund_id) <= 64),
   code               TEXT NOT NULL CHECK (code IN ('unknown_payment', 'bad_refund', 'not_completed',
-    'not_captured', 'too_much', 'conflict', 'reversed')),
+    'not_captured', 'not_yet', 'too_much', 'conflict', 'reversed')),
   recorded_at        TEXT NOT NULL CHECK (strftime('%Y-%m-%dT%H:%M:%fZ', recorded_at) IS recorded_at)
 );
+-- One message can be in the way twice: first too early, then, sent again, more than was paid.
+CREATE UNIQUE INDEX idx_refund_problems_once
+  ON payment_refund_problems (event_key, code, COALESCE(payment_id, ''));
 CREATE INDEX idx_refund_problems_payment ON payment_refund_problems (payment_id);
 CREATE TRIGGER refund_problems_never_change BEFORE UPDATE ON payment_refund_problems
 BEGIN SELECT RAISE(ABORT, 'payment_refund_problems is append-only'); END;
