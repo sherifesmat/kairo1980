@@ -33,6 +33,7 @@
 
 import { CONFIG } from './site-data.js';
 import { dayOf, nextMidnight, nextTimeOfDay, instantOf } from './berlin.js';
+import { sentMenu } from './menu-document.js';
 
 export const ORDERING = 'ordering';
 export const HOURS = 'hours';
@@ -51,8 +52,10 @@ export const SOLDOUT = 'soldout';
 export const EXTENSION = 'extension';
 export const SHIFT = 'shift';
 export const HOLIDAY = 'holiday';
-const PRICES = 'prices';
+export const PRICES = 'prices';
 export const ADDONS = 'addons';
+/** The whole menu, once one was sent from KBOSS (worker/menu-document.js). */
+export const MENU = 'menu';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -122,6 +125,9 @@ export async function readSettings(env, { fresh = false } = {}) {
       // No binding, no overrides: the menu's own prices are the whole truth.
       prices: {},
       addons: null,
+      menu: null,
+      menuUnknown: false,
+      generations: {},
       unreadable: false,
       corrupt: false,
       hoursVersion: '0',
@@ -149,7 +155,11 @@ export async function readSettings(env, { fresh = false } = {}) {
     unreadable = true;
   }
 
-  const value = settingsFrom(all, unreadable);
+  /* Which menu is in force is also in that table. Not knowing is not "index.html's": the last
+     answer of this isolate is still told, and without one the page says it has no menu now.
+     Nothing is sold on either (`unreadable`). */
+  const value = unreadable && held && !held.value.menuUnknown
+    ? { ...held.value, unreadable: true } : settingsFrom(all, unreadable);
   cache.set(env.DB, { value, until: Date.now() + CACHE_MS });
   return value;
 }
@@ -167,6 +177,7 @@ export function settingsFrom(all, unreadable = false) {
     try { raw[row.key] = JSON.parse(row.value); } catch { unparsed.add(row.key); }
   }
 
+  const menu = sentMenu(rows.find((r) => r.key === MENU)?.value);
   const mode = serviceMode(raw[SERVICE_MODE]);
   const hoursKey = mode === "pickup" ? PICKUP_HOURS : HOURS;
   const custom = normaliseHours(raw[hoursKey]);
@@ -176,6 +187,7 @@ export function settingsFrom(all, unreadable = false) {
      week the restaurant typed. An ABSENT row is not corrupt. */
   const corrupt = [SERVICE_MODE, hoursKey, ORDERING, EXTENSION, SHIFT, HOLIDAY].some((k) => unparsed.has(k))
     || (rows.some((r) => r.key === hoursKey) && !custom)
+    || !!menu?.broken
     /* Valid JSON of the wrong shape is no better than broken JSON: a closure
        whose end cannot be read must not be normalised into "open"
        (WEBSITE_AFTER_HOURS WA11-02). Only the shape is checked here; an
@@ -225,6 +237,12 @@ export function settingsFrom(all, unreadable = false) {
        against the current menu where it is used — effectiveMenu() in
        worker/site-data.js — not here, where the menu is not known. */
     addons: normaliseAddons(raw[ADDONS]),
+    /* The menu sent from KBOSS, or null: then index.html's is in force. */
+    menu,
+    menuUnknown: unreadable,
+    /* How often each row was changed: what an order is priced from must still be so when it is
+       written (menuStands in worker/pricing.js). */
+    generations,
     unreadable,
     corrupt,
     pricesVersion: version(PRICES)
@@ -458,6 +476,29 @@ async function put(env, key, value) {
   forgetCache(env);
 }
 
+/* For what is said about single dishes: prices, extras, sold out. `base` is how often the menu
+   had been changed when the page that was filled in was drawn (menuBase), and the database
+   writes only while that is still so: a form about the old menu must not land on a new one. */
+async function putOn(env, base, key, value) {
+  const stands = `(?2 IS NULL OR COALESCE((SELECT generation FROM setting_generations WHERE key = '${MENU}'), 0) = ?2)`;
+  const done = value === null
+    ? await env.DB.prepare(`DELETE FROM settings WHERE key = ?1 AND ${stands}`).bind(key, base).run()
+    : await env.DB.prepare(
+      `INSERT INTO settings (key, value, updated_at) SELECT ?1, ?3, datetime('now') WHERE ${stands}
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+    ).bind(key, base, JSON.stringify(value)).run();
+  forgetCache(env);
+  if (Number(done?.meta?.changes || 0) > 0 || base === null) return true;
+  return menuBase(await readSettings(env, { fresh: true })) === base;   // nothing to take away is fine
+}
+export const menuBase = (settings) => settings.generations[MENU] || 0;
+/** The base a form of /admin names. A form from before forms had one is about the menu as it
+ *  was then, so it is refused once another was sent. */
+export function baseOf(form) {
+  const text = String(form.get('menu') ?? '0');
+  return /^\d{1,9}$/.test(text) ? Number(text) : -1;
+}
+
 
 /* --- prices the restaurant has changed ------------------------------------
    Whole cents, from 0,50 € to 500,00 €. Anything else is dropped on read as
@@ -480,17 +521,9 @@ export function normalisePrices(value) {
 
 /** Replace the whole set of overrides. Called with only the prices that
  *  differ from the menu, so an empty object means "the menu's prices". */
-export async function writePrices(env, prices) {
+export async function writePrices(env, prices, base = null) {
   const value = normalisePrices(prices);
-  if (!Object.keys(value).length) return resetPrices(env);
-  await put(env, PRICES, value);
-  return value;
-}
-
-export async function resetPrices(env) {
-  await env.DB.prepare('DELETE FROM settings WHERE key = ?1').bind(PRICES).run();
-  forgetCache(env);
-  return {};
+  return putOn(env, base, PRICES, Object.keys(value).length ? value : null);
 }
 
 
@@ -524,15 +557,12 @@ export function normaliseAddons(value) {
   return { groups, dishes };
 }
 
-export async function writeAddons(env, value) {
-  const clean = normaliseAddons(value);
-  await put(env, ADDONS, clean || { groups: {}, dishes: {} });
-  return clean;
+export async function writeAddons(env, value, base = null) {
+  return putOn(env, base, ADDONS, normaliseAddons(value) || { groups: {}, dishes: {} });
 }
 
-export async function resetAddons(env) {
-  await env.DB.prepare('DELETE FROM settings WHERE key = ?1').bind(ADDONS).run();
-  forgetCache(env);
+export async function resetAddons(env, base = null) {
+  return putOn(env, base, ADDONS, null);
 }
 
 
@@ -560,7 +590,7 @@ export function normaliseSoldOut(value) {
 /** Replace the whole set. `ids` is what is sold out now; anything absent is
  *  back on. A dish already off keeps its original timestamp, so "sold out
  *  since Saturday" does not reset itself every time the form is saved. */
-export async function writeSoldOut(env, ids, existing = {}) {
+export async function writeSoldOut(env, ids, existing = {}, base = null) {
   const now = new Date().toISOString();
   const value = {};
   for (const id of ids) {
@@ -568,8 +598,7 @@ export async function writeSoldOut(env, ids, existing = {}) {
       value[id] = existing[id] || now;
     }
   }
-  await put(env, SOLDOUT, value);
-  return value;
+  return putOn(env, base, SOLDOUT, value);
 }
 
 

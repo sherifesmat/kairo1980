@@ -1496,6 +1496,12 @@ body.cart-open { overflow: hidden; }
   font-family: 'DM Sans', sans-serif; font-size: 12.5px; line-height: 1.45;
   color: #8a7150;
 }
+/* What is in the dish as it was put together, before it is ordered (LMIV Art. 14). */
+.selection-allergens, .selection-notice {
+  display: block; margin-top: 3px;
+  font-family: 'DM Sans', sans-serif; font-size: 12px; line-height: 1.5; color: #7a6030;
+}
+.chooser-contains { margin: 0 0 10px; max-height: 8.5em; overflow-y: auto; }
 /* A dish with choices takes the whole width for its name and what is in it;
    the stepper and the price sit beneath, at the end of the row. */
 .cart-line.has-opts { row-gap: 8px; }

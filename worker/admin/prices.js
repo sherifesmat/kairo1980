@@ -23,16 +23,16 @@
    with every figure as it was typed and the bad ones marked. The alternative
    is a typo on a phone at nine in the evening publishing a 95-euro hummus. */
 
-import { layout, esc, newNonce, adminHeaders } from './pages.js';
-import { readSettings, writePrices, PRICE_MIN, PRICE_MAX } from '../settings.js';
+import { layout, esc, newNonce, adminHeaders, menuMoved } from './pages.js';
+import { readSettings, writePrices, menuBase, baseOf, PRICE_MIN, PRICE_MAX } from '../settings.js';
 import { menu } from '../site-data.js';
 import { priceOf } from '../pricing.js';
 
 const euro = (cents) => (cents / 100).toFixed(2).replace('.', ',');
 
 /** Every price the restaurant can set, grouped and ordered as the menu is. */
-async function priceable(env) {
-  const dishes = await menu(env);
+async function priceable(env, settings) {
+  const dishes = await menu(env, settings);
   const groups = [];
   for (const [id, dish] of dishes) {
     const name = dish.category || 'Weitere';
@@ -77,24 +77,28 @@ meanwhile; orders still arrive in the chat to be paid on arrival.</p>`;
 }
 
 export async function page(request, env, url) {
-  const [{ prices, unreadable }, { dishes, groups }] = await Promise.all([readSettings(env), priceable(env)]);
-  if (unreadable) return unavailable();
+  const settings = await readSettings(env, { fresh: true });
+  if (settings.unreadable || settings.menu?.broken) return unavailable();
+  const { prices } = settings;
+  const { dishes, groups } = await priceable(env, settings);
   const nonce = newNonce();
   const values = {};
   for (const g of groups) {
     for (const r of g.rows) values[r.id] = euro(priceOf(dishes, prices, r.id));
   }
   return new Response(
-    render({ nonce, groups, prices, values, errors: [], saved: url.searchParams.get('saved') }),
+    render({ nonce, groups, prices, values, errors: [], base: menuBase(settings), saved: url.searchParams.get('saved') }),
     { headers: adminHeaders(nonce) }
   );
 }
 
 export async function save(request, env) {
   const form = await request.formData();
-  const { prices, unreadable } = await readSettings(env);
-  if (unreadable) return unavailable();
-  const { groups } = await priceable(env);
+  const settings = await readSettings(env, { fresh: true });
+  if (settings.unreadable || settings.menu?.broken) return unavailable();
+  if (baseOf(form) !== menuBase(settings)) return menuMoved('Prices', '/admin/prices');
+  const { prices } = settings;
+  const { groups } = await priceable(env, settings);
 
   const next = {};
   const values = {};
@@ -109,19 +113,19 @@ export async function save(request, env) {
         continue;
       }
       // The menu's own figure is not an override; storing it would only hide
-      // the next change made to index.html.
+      // the next change made to the menu.
       if (cents !== r.base) next[r.id] = cents;
     }
   }
 
   if (errors.length) {
     const nonce = newNonce();
-    return new Response(render({ nonce, groups, prices, values, errors, saved: null }), {
+    return new Response(render({ nonce, groups, prices, values, errors, base: menuBase(settings), saved: null }), {
       status: 400, headers: adminHeaders(nonce)
     });
   }
 
-  await writePrices(env, next);
+  if (!await writePrices(env, next, baseOf(form))) return menuMoved('Prices', '/admin/prices');
   return new Response(null, {
     status: 303, headers: { Location: '/admin/prices?saved=1', 'Cache-Control': 'no-store' }
   });
@@ -149,7 +153,7 @@ const CSS = `
                  background:#1c1409;color:#f5e8cc;cursor:pointer}
 `;
 
-export function render({ nonce, groups, prices, values, errors, saved }) {
+export function render({ nonce, groups, prices, values, errors, base = 0, saved }) {
   const rowFor = (r) => {
     const bad = errors.includes(r.id);
     return `<li class="price ${r.sub ? 'sub' : ''} ${bad ? 'bad' : ''}">
@@ -169,6 +173,7 @@ ${errors.length ? `<p class="err"><b>Nothing was saved.</b> ${errors.length} pri
   are not a price between ${euro(PRICE_MIN)} € and ${euro(PRICE_MAX)} € — write them like 9,50.</p>` : ''}
 
 <form method="post" action="/admin/prices">
+  <input type="hidden" name="menu" value="${base}">
   ${groups.map((g) => `<h2 class="cat">${esc(g.name)}</h2>
     <ul class="prices">${g.rows.map(rowFor).join('')}</ul>`).join('')}
   <div class="save">

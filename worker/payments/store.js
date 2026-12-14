@@ -8,6 +8,8 @@
    the same order both call it, exactly one changes a row, and the loser is
    told the payment is already captured rather than capturing it twice. */
 
+import { menuStands } from '../pricing.js';
+
 const TERMINAL = ['captured', 'refunded', 'partially_refunded', 'cancelled'];
 
 // Which statuses a target status may be reached from. Anything else is a
@@ -42,19 +44,24 @@ export function newReference() {
   return out;
 }
 
+/** Writes the payment, or nothing when the menu it was priced from is no longer in force: then
+ *  the provider's order is left as it is, never approved and never captured. */
 export async function create(db, payment) {
   const ts = now();
-  await db.prepare(
+  const written = await db.prepare(
     `INSERT INTO payments (id, reference, provider, provider_order_id, status,
        amount, currency, subtotal, discount, fee, order_type, business, postcode,
-       lines, created_at, updated_at, town)
-     VALUES (?1,?2,?3,?4,'created',?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?14,?15)`
+       lines, created_at, updated_at, town, menu_revision)
+     SELECT ?1,?2,?3,?4,'created',?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?14,?15,?16
+      WHERE ${menuStands(17)}`
   ).bind(
     payment.id, payment.reference, payment.provider, payment.providerOrderId,
     payment.amount, payment.currency, payment.subtotal, payment.discount, payment.fee,
     payment.orderType, payment.business ? 1 : 0, payment.postcode || null,
-    JSON.stringify(payment.lines), ts, payment.town || null
+    JSON.stringify(payment.lines), ts, payment.town || null,
+    payment.menu ? payment.menu.revision : null, ...(payment.menu ? payment.menu.generations : [null, null, null])
   ).run();
+  if (Number(written?.meta?.changes || 0) === 0) return null;
 
   await logEvent(db, {
     paymentId: payment.id,

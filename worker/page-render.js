@@ -32,6 +32,7 @@ import { orderingNow } from './settings.js';
 import { parseMenu, effectiveMenu, effectiveSoldOut } from './site-data.js';
 import { priceOf } from './pricing.js';
 import { withServiceMode } from './service-mode.js';
+import { withMenuInForce, menuRevision } from './menu-document.js';
 
 const DAYS = [
   ['mon', 'Montag', 'Monday', 'الاثنين'],
@@ -188,8 +189,10 @@ const SCHEMA_BLOCK = /(<script id="restaurantSchema"[^>]*>)([\s\S]*?)(<\/script>
  */
 export function withLiveData(html, settings) {
   const { hours, ordering } = settings;
-  const soldOut = effectiveSoldOut(parseMenu(html).dishes, settings.soldOut);
-  let out = withServiceMode(html, settings.serviceMode, hours);
+  // The menu first: everything below writes into whichever is in force.
+  let out = withMenuInForce(html, settings);
+  const soldOut = effectiveSoldOut(parseMenu(out).dishes, settings.soldOut);
+  out = withServiceMode(out, settings.serviceMode, hours);
 
   out = withPrices(out, settings.prices);
   out = withAddons(out, settings.addons);
@@ -235,7 +238,11 @@ export function withLiveData(html, settings) {
       /* The holiday band's two dates. Also never merged into `hours`: a
          fortnight away is not a change to what the restaurant does every
          week, and the place cards must not learn otherwise. */
-      holiday: settings.holiday || null
+      holiday: settings.holiday || null,
+      /* Which menu this page shows. The basket keeps it and the order names it, so an order
+         is never taken for a menu the guest did not see. */
+      menu: menuRevision(html, settings),
+      menuSent: !!settings.menu
     }).replace(/</g, '\\u003c')
   }</script>\n`;
   if (out.includes('</head>')) out = out.replace('</head>', island + '</head>');
@@ -328,7 +335,9 @@ export function liveETag(assetETag, settings) {
   // The extras are written into the markup too, and move the tag by content.
   const addons = `a${settings.addons ? digest(JSON.stringify(settings.addons)) : '0'}`;
 
-  return `W/"${base}~${settings.hoursVersion}~${settings.soldOutVersion || '0'}~${state}~${extension}~${shift}~${holiday}~${prices}~${addons}"`;
+  const menu = `m${settings.menuUnknown ? 'unknown' : settings.menu ? settings.menu.identity : '0'}`;
+
+  return `W/"${base}~${menu}~${settings.hoursVersion}~${settings.soldOutVersion || '0'}~${state}~${extension}~${shift}~${holiday}~${prices}~${addons}"`;
 }
 
 /* --- prices changed at /admin ---------------------------------------------

@@ -20,7 +20,7 @@ const realEnv = () => ({
 });
 
 test('every dish on the published menu is priced and named', async () => {
-  const dishes = await menu(realEnv());
+  const dishes = await menu(realEnv(), {});
   assert.ok(dishes.size > 20, `only ${dishes.size} dishes parsed out of index.html`);
 
   for (const [id, dish] of dishes) {
@@ -38,7 +38,7 @@ test('every dish on the published menu is priced and named', async () => {
 });
 
 test('every dish falls under the category the menu prints it under', async () => {
-  const dishes = await menu(realEnv());
+  const dishes = await menu(realEnv(), {});
 
   for (const [id, dish] of dishes) {
     assert.ok(dish.category, `${id} has no category — the cat-head parse has drifted`);
@@ -55,7 +55,7 @@ test('every dish falls under the category the menu prints it under', async () =>
 });
 
 test('a known dish lands in the right group', async () => {
-  const dishes = await menu(realEnv());
+  const dishes = await menu(realEnv(), {});
   const hummus = dishes.get('hummus');
   assert.ok(hummus, 'hummus is no longer on the menu — update this test with it');
   assert.match(hummus.category, /Vorspeisen/,
@@ -66,7 +66,7 @@ test('a known dish lands in the right group', async () => {
    from the menu would leave a reference to nothing — offered in the chooser,
    refused at the till. */
 test('every reference on the published menu points at a priced dish', async () => {
-  const { dishes, addonGroups } = await menuData(realEnv());
+  const { dishes, addonGroups } = await menuData(realEnv(), {});
   for (const group of addonGroups.values()) {
     assert.ok(group.refs.length, `add-on group ${group.id} is empty`);
     for (const ref of group.refs) {
@@ -84,7 +84,7 @@ test('every reference on the published menu points at a priced dish', async () =
 });
 
 test('the KAIRO Bowl is one dish: a priced base, and a topping that adds to it', async () => {
-  const bowl = (await menu(realEnv())).get('kairo-bowl');
+  const bowl = (await menu(realEnv(), {})).get('kairo-bowl');
   assert.ok(bowl, 'kairo-bowl is not on the menu');
   assert.equal(bowl.price, null);
   assert.deepEqual(bowl.groups.map((g) => [g.id, g.surcharge]), [['basis', false], ['topping', true]]);

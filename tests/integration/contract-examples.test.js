@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import worker from '../helpers/page-worker.js';
 import { workerEnv, fakePayPal, refundEvent, webhookHeaders } from '../helpers/env.js';
+import { smallMenu, envWith, find } from '../helpers/menu.js';
 import { nextMidnight } from '../../worker/berlin.js';
 
 const FILE = new URL('../../docs/contract-examples.json', import.meta.url);
@@ -35,8 +36,8 @@ function steady(told) {
 }
 
 async function exchanges(t) {
-  const env = workerEnv({ koshari: { price: 1450, name: 'Koshari' }, hummus: { price: 650, name: 'Hummus' } },
-    { REPORT_TOKEN: REPORT, COMMAND_TOKEN: KEY, COMMAND_CANCEL: 'on', COMMAND_UNDO: 'on', COMMAND_SETTINGS: 'on' });
+  const vars = { REPORT_TOKEN: REPORT, COMMAND_TOKEN: KEY, COMMAND_CANCEL: 'on', COMMAND_UNDO: 'on', COMMAND_SETTINGS: 'on', COMMAND_MENU: 'on' };
+  let env = workerEnv({ koshari: { price: 1450, name: 'Koshari' }, hummus: { price: 650, name: 'Hummus' } }, vars);
   const paypal = fakePayPal({ '/v1/notifications/verify-webhook-signature': () => ({ verification_status: 'SUCCESS' }) });
   t.after(() => paypal.restore());
   env.DB._raw.exec(`INSERT INTO orders (id, reference, order_type, pay_method, lines, subtotal, total, customer_name, payment_id, created_at)
@@ -84,6 +85,17 @@ async function exchanges(t) {
   const order = report.answer.orders.find((o) => o.id === 'o-1');
   out.push({ name: 'refunds in the orders report', path: '/api/reports/orders', request: null, status: report.status,
     answer: { readAt: report.answer.readAt, money: { refunded: order.money.refunded }, refunds: order.refunds, refundNews: report.answer.refundNews } });
+
+  // The menu, on a page that has one of everything.
+  env = await envWith(smallMenu(), vars);
+  const menu = (await post('menu look', 'menu/look', { commandId: null })).look;
+  const mine = structuredClone(menu.document);
+  find(mine, 'cola').price = 380;
+  await post('menu applied', 'menu', { commandId: id(7), expectedState: menu.state, value: mine });
+  await post('menu changed meanwhile', 'menu', { commandId: id(8), expectedState: menu.state, value: mine });
+  const sent = (await post('menu look after', 'menu/look', { commandId: id(7) })).look;
+  find(mine, 'cola').allergens = null;
+  await post('menu with an open question', 'menu', { commandId: id(9), expectedState: sent.state, value: mine });
   return out;
 }
 

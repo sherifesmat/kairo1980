@@ -77,7 +77,8 @@ test('every earlier receipt is kept as it was, and still answers for its command
   assert.equal(was.receipts.length, 2);
   assert.deepEqual(await rows(OLD), was.receipts);
   assert.deepEqual(await rows('SELECT * FROM order_events'), was.events);
-  assert.deepEqual(await rows('SELECT * FROM orders'), was.orders);
+  // 0014 gave an order one more field: which menu it was made from, unknown for these.
+  assert.deepEqual(await rows('SELECT * FROM orders'), was.orders.map((o) => ({ ...o, menu_revision: null })));
   assert.deepEqual(await rows("SELECT name FROM sqlite_master WHERE name LIKE '%0012%'"), []);
   const again = await ask(delivered, { commandId: uuid(1), orderId: 'w-1', expectedRevision: 0 });
   assert.deepEqual([again.body.outcome, again.body.receipt.confirmedAt], ['applied', '2026-12-12T20:00:00.000Z']);

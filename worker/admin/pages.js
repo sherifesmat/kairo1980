@@ -106,6 +106,18 @@ ${bar}${body}
 </body></html>`;
 }
 
+/* Two answers of the pages about dishes, prices and extras. A form that was drawn from one menu
+   says nothing about another, so it is not saved: the page is opened again instead. */
+const apology = (title, status, text) => {
+  const nonce = newNonce();
+  return new Response(layout({ title, nonce, body: `<h1>${esc(title)}</h1><p class="err">${text}</p>`, logout: true, back: '/admin' }),
+    { status, headers: adminHeaders(nonce) });
+};
+export const menuMoved = (title, path) => apology(title, 409,
+  `<b>Nothing was saved.</b> The menu was changed from KBOSS while this page was open. <a href="${esc(path)}">Open the page again</a> and make the change there.`);
+export const menuUnreadable = (title) => apology(title, 503,
+  '<b>The menu cannot be read right now.</b> Nothing can be changed until it can. Try again in a minute.');
+
 /* The login form.
 
    `autocomplete` is not decoration here: "username" and "current-password" are

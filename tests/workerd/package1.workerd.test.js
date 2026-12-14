@@ -70,7 +70,9 @@ before(async () => {
   await env.DB.prepare("DELETE FROM settings WHERE key = 'hours'").run();
   was = [await rows(RECEIPTS), await rows(SETTINGS)];
   await proxy.dispose();
-  copyFileSync(join('migrations', LAST), join(root, 'migrations', LAST));
+  for (const file of readdirSync('migrations').filter((f) => f >= LAST)) {
+    copyFileSync(join('migrations', file), join(root, 'migrations', file));
+  }
   migrate();
   await open();
 });
