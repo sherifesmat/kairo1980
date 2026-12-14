@@ -16,6 +16,7 @@ import { CONFIG } from './site-data.js';
 import * as store from './payments/store.js';
 import { providerFor, providerForMethod, availableMethods, publicKeys } from './payments/providers.js';
 import { ProviderError } from './payments/errors.js';
+import { recordRefund, REFUNDS_JSON, REFUNDS_COMPLETE, refundNews, refundNewsStatements } from './payments/refunds.js';
 import * as admin from './admin/index.js';
 import { readSettings, orderingNow } from './settings.js';
 import { withLiveData, liveETag } from './page-render.js';
@@ -25,7 +26,11 @@ import { runRetention } from './retention.js';
 import { recordOrder, getOrder } from './orders.js';
 import { admissible } from './admission.js';
 import { readEvidence, evidenceWindow, EVIDENCE_MAX_DAYS } from './evidence.js';
-import { commandKey, delivered, cancelled, cancelPreview, cancelIsOn, refusal as commandRefusal } from './commands.js';
+import {
+  commandKey, delivered, cancelled, cancelPreview, restored, restorePreview, retracted, cancelIsOn, undoIsOn,
+  refusal as commandRefusal
+} from './commands.js';
+import { changeSetting, settingsLook, settingsAreOn } from './setting-commands.js';
 import { claim, refuseFenced, answerFromRow, payloadDigest, validCheckoutId } from './checkout.js';
 
 const JSON_HEADERS = {
@@ -107,6 +112,11 @@ async function route(request, env, ctx, url) {
   if (path === '/api/commands/orders/delivered' && method === 'POST') return commandDoor(request, env, delivered);
   if (path === '/api/commands/orders/cancelled' && method === 'POST') return commandDoor(request, env, whereOn(cancelled));
   if (path === '/api/commands/orders/cancelled/preview' && method === 'POST') return commandDoor(request, env, whereOn(cancelPreview));
+  if (path === '/api/commands/orders/restored' && method === 'POST') return commandDoor(request, env, whereBack(whereOn(restored)));
+  if (path === '/api/commands/orders/restored/preview' && method === 'POST') return commandDoor(request, env, whereBack(whereOn(restorePreview)));
+  if (path === '/api/commands/orders/retracted' && method === 'POST') return commandDoor(request, env, whereBack(retracted));
+  if (path === '/api/commands/settings/look' && method === 'POST') return commandDoor(request, env, settingsLook);
+  if (path === '/api/commands/settings' && method === 'POST') return commandDoor(request, env, whereSet(changeSetting));
 
   if (path === '/api/orders/announce' && method === 'POST') return announceOrder(request, env, ctx);
 
@@ -938,6 +948,14 @@ async function webhook(request, env, ctx, providerName) {
     return fail(400, 'unverified', 'Signature not verified.');
   }
 
+  /* Money going back is written down before PayPal is told "received": acknowledged first, a
+     crash in between would lose it for good. The refund's own id makes a repeat harmless. */
+  if (['PAYMENT.CAPTURE.REFUNDED', 'PAYMENT.CAPTURE.REVERSED'].includes(event.event_type)) {
+    if (!await recordRefund(env, provider, event)) {
+      return fail(503, 'too_early', 'Please send this again later.');
+    }
+  }
+
   // The unique event key is the replay guard. PayPal retries for days; every
   // retry after the first does nothing at all.
   const fresh = await store.logEvent(env.DB, {
@@ -1005,16 +1023,8 @@ async function handleEvent(env, provider, event) {
       return;
     }
 
-    if (meaning === 'refunded') {
-      const refunded = Math.min(payment.amount, (payment.refunded_amount || 0) + (ids.amount || payment.amount));
-      await store.settle(env.DB, payment.id, refunded >= payment.amount ? 'refunded' : 'partially_refunded', {
-        source: 'webhook',
-        refundedAmount: refunded,
-        eventKey: `${provider.name}:refund:${event.id}`,
-        payload: { event: event.id }
-      });
-      return;
-    }
+    // Already written down, before the event was acknowledged.
+    if (meaning === 'refunded') return;
 
     await store.settle(env.DB, payment.id, meaning, {
       source: 'webhook',
@@ -1172,6 +1182,14 @@ const whereOn = (carryOut) => (request, env) => (cancelIsOn(env)
   ? carryOut(request, env)
   : commandRefusal(503, 'cancel_off', 'Cancelling from KBOSS is not switched on.'));
 
+/* The ways back and the settings have a switch each (PRODUCT round 48, B). */
+const whereBack = (carryOut) => (request, env) => (undoIsOn(env)
+  ? carryOut(request, env)
+  : commandRefusal(503, 'undo_off', 'Taking back from KBOSS is not switched on.'));
+const whereSet = (carryOut) => (request, env) => (settingsAreOn(env)
+  ? carryOut(request, env)
+  : commandRefusal(503, 'settings_off', 'Changing settings from KBOSS is not switched on.'));
+
 async function settlement(request, env, url) {
   const denied = reportAuthFailure(request, env);
   if (denied) return denied;
@@ -1294,7 +1312,8 @@ async function ordersReport(request, env, url) {
   // hour off the autumn Sunday and reached into the Monday in spring.
   const endsAt = sqliteUTC(instantOf(dayAfter(to), '00:00'));
 
-  const { results } = await env.DB.prepare(
+  // One transaction, so what the orders say and what is said about their refunds agree.
+  const [{ results }, ...aboutRefunds] = await env.DB.batch([env.DB.prepare(
     `SELECT o.id, o.reference, o.order_type, o.business, o.pay_method, o.postcode, o.town,
             o.lines, o.subtotal, o.discount, o.fee, o.total, o.currency,
             o.requested_time, o.created_at, o.cancelled_at, o.cancelled_reason,
@@ -1304,6 +1323,8 @@ async function ordersReport(request, env, url) {
             o.customer_name, o.customer_phone, o.customer_address,
             o.customer_company, o.details_purged_at,
             p.provider, p.status AS payment_status, p.refunded_amount,
+            CASE WHEN p.id IS NOT NULL THEN ${REFUNDS_JSON} END AS refunds,
+            CASE WHEN p.id IS NOT NULL THEN ${REFUNDS_COMPLETE} ELSE 1 END AS refunds_complete,
             p.captured_at, p.payment_source,
             o.payment_check, o.claimed_payment_id,
             cp.status AS claimed_status, cp.amount AS claimed_amount,
@@ -1317,7 +1338,7 @@ async function ordersReport(request, env, url) {
       WHERE o.created_at >= ?1 AND o.created_at < ?2
       ORDER BY o.created_at ASC
       LIMIT ?3`
-  ).bind(startsAt, endsAt, ORDERS_REPORT_CAP + 1).all();
+  ).bind(startsAt, endsAt, ORDERS_REPORT_CAP + 1), ...refundNewsStatements(env.DB)]);
 
   const complete = results.length <= ORDERS_REPORT_CAP;
   // An empty window still answers on the database's clock, never the Worker's.
@@ -1336,6 +1357,9 @@ async function ordersReport(request, env, url) {
     // False means the window held more orders than were returned, so the
     // caller must ask for a narrower one rather than treat this as all of them.
     complete,
+    /* Every order with money given back in the last year, also outside the days asked for, so
+       a reader can ask for the days it is missing. `unmatched` fit no order here. */
+    refundNews: refundNews(aboutRefunds, dayOf),
     orders: rows.map((o) => {
       const refunded = o.refunded_amount || 0;
       const placedAt = asInstant(o.created_at);
@@ -1379,6 +1403,9 @@ async function ordersReport(request, env, url) {
           refunded,
           net: o.total - refunded
         },
+        /* Each refund of this order's payment, with the moment the money went back. `complete`
+           false: more went back, or may have, than is listed; the books must not call it all. */
+        refunds: { complete: !!o.refunds_complete, items: JSON.parse(o.refunds || '[]') },
         lines: JSON.parse(o.lines || '[]'),
         /* Who ordered — for the restaurant's own books, and nobody else's.
 

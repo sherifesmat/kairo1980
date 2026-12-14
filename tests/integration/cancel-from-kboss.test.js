@@ -254,7 +254,8 @@ test('every reason is known to the database in the same words, and no other is l
 test('a cancel receipt without its reason or what was shown is refused, as is a confirm with one', () => {
   const env = setUp();
   for (const [action, reason, shown] of [['cancel', null, 'x'], ['cancel', 'closed', null], ['cancel', 'why', 'x'],
-    ['confirm', 'closed', null], ['confirm', null, 'x'], ['retract', null, null]]) {
+    ['confirm', 'closed', null], ['confirm', null, 'x'], ['retract', null, 'x'], ['restore', null, null],
+    ['restore', 'closed', 'x'], ['undo', null, null]]) {
     assert.throws(() => env.DB._raw.prepare(`INSERT INTO order_commands
         (command_id, order_id, action, expected_revision, revision, at, reason_code, expected_payment)
       VALUES (?, 'o-1', ?, 0, 1, ${NOW}, ?, ?)`).run(A, action, reason, shown), /CHECK/, `${action} ${reason} ${shown}`);

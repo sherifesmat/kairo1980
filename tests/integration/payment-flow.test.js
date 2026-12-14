@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../helpers/page-worker.js';
 import {
-  workerEnv, fakePayPal, orderResponse, webhookEvent, webhookHeaders
+  workerEnv, fakePayPal, orderResponse, webhookEvent, refundEvent, webhookHeaders
 } from '../helpers/env.js';
 
 const MENU = {
@@ -450,11 +450,10 @@ test('a refund webhook is carried into the books', async (t) => {
   payment = await createPayment(env, c);
   await worker.fetch(post(`/api/payments/${payment.id}/capture`), env, c);
 
-  const event = webhookEvent({
-    id: 'WH-REFUND', type: 'PAYMENT.CAPTURE.REFUNDED',
-    paymentId: payment.id, reference: payment.reference,
-    amount: 1000, orderId: 'PP-ORDER-1'
+  const event = refundEvent({
+    paymentId: payment.id, amount: 1000, orderId: 'PP-ORDER-1', at: new Date().toISOString()
   });
+  await new Promise((done) => setTimeout(done, 20)); // the two clocks round a moment differently
   await worker.fetch(post('/api/webhooks/paypal', event, webhookHeaders()), env, c);
   await c.settled();
 

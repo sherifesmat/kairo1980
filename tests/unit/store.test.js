@@ -168,17 +168,26 @@ test('the same provider event is only ever recorded once', async () => {
   assert.equal(results.length, 1);
 });
 
+const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 second')";
+const refund = (db, payment, id, amount) => db._raw.prepare(
+  `INSERT INTO payment_refunds (key, payment_id, provider, provider_refund_id, amount, currency, at, recorded_at)
+   VALUES (?, ?, 'paypal', ?, ?, 'EUR', ${NOW}, ${NOW})`
+).run(crypto.randomUUID(), payment, id, amount);
+
 test('a partial refund leaves the payment partly settled, a full one closes it', async () => {
   const db = freshDatabase();
   await store.create(db, newPayment());
   await store.settle(db, 'pay-1', 'captured', { captureId: 'CAP-1' });
 
-  const partial = await store.settle(db, 'pay-1', 'partially_refunded', { refundedAmount: 1000 });
-  assert.equal(partial.payment.refunded_amount, 1000);
+  // The refund's own row is the change (migration 0013); there is no other way.
+  refund(db, 'pay-1', 'R-1', 1000);
+  const partial = await store.get(db, 'pay-1');
+  assert.deepEqual([partial.refunded_amount, partial.status], [1000, 'partially_refunded']);
+  assert.equal((await store.settle(db, 'pay-1', 'refunded', {})).changed, false);
 
-  const full = await store.settle(db, 'pay-1', 'refunded', { refundedAmount: 2810 });
-  assert.equal(full.changed, true);
-  assert.equal(full.payment.status, 'refunded');
+  refund(db, 'pay-1', 'R-2', 1810);
+  const full = await store.get(db, 'pay-1');
+  assert.deepEqual([full.refunded_amount, full.status], [2810, 'refunded']);
 });
 
 test('settling an unknown payment reports nothing rather than inventing one', async () => {
@@ -222,7 +231,7 @@ test('the settlement view counts money taken, net of refunds', async () => {
   await store.create(db, newPayment({ id: 'p2', reference: 'BBB222' }));
   await store.settle(db, 'p1', 'captured', { captureId: 'C1' });
   await store.settle(db, 'p2', 'captured', { captureId: 'C2' });
-  await store.settle(db, 'p2', 'partially_refunded', { refundedAmount: 810 });
+  refund(db, 'p2', 'R-1', 810);
 
   const { results } = await db.prepare('SELECT * FROM payments_settled').all();
   const totals = results.reduce((a, r) => ({ gross: a.gross + r.gross, net: a.net + r.net }), { gross: 0, net: 0 });
