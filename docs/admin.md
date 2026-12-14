@@ -173,7 +173,17 @@ same key **and** `COMMAND_CANCEL` set to `on`, because it takes an order out of 
 without that it answers 503 `cancel_off`, whatever the key. `…/cancelled/preview` shows the
 order and its payment first and writes nothing; the cancellation is done only while both
 are still as shown. The reason is one of a fixed list. **It returns no money and tells
-nobody.** Putting the order back is done here.
+nobody.**
+
+`…/orders/restored` puts a cancelled order back and `…/orders/retracted` takes a
+"delivered" back, from KBOSS. Both need `COMMAND_UNDO` set to `on`; putting back also needs
+`COMMAND_CANCEL`, and is refused while not every refund of the payment is known.
+
+`POST /api/commands/settings/look` shows KBOSS every setting of this page and writes
+nothing. `POST /api/commands/settings` changes one of them, and needs `COMMAND_SETTINGS` set
+to `on`. It is done only while the setting, and what it rests on, is exactly as it was
+shown: whatever is saved here in between wins, also within the same second
+(`setting_generations`, migration 0013). Both pages keep working side by side.
 
 These pages are rendered by the Worker, never served as files. An asset has a
 URL anybody can fetch; everything here is behind the session. Each response

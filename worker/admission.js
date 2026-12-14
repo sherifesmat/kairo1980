@@ -146,7 +146,7 @@ function holidayOn(settings, iso, now) {
  *  (02:xx that never happens) and the autumn repeat (02:xx that happens twice)
  *  are both refused: the restaurant is shut then anyway, and guessing which
  *  02:30 was meant is not worth a wrong order. */
-function exactInstant(date, time) {
+export function exactInstant(date, time) {
   if (!DATE.test(date) || !TIME.test(time)) return NaN;
   const [y, m, d] = date.split('-').map(Number);
   const real = new Date(Date.UTC(y, m - 1, d));

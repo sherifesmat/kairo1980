@@ -1,6 +1,7 @@
 /* Commands from KBOSS: the owner's work on an order, done there instead of in /admin
-   (KBOSS loop PRODUCT rounds 40 and 45). Two commands exist: "delivered, or handed over",
-   and "not taken", which cancels the order.
+   (KBOSS loop PRODUCT rounds 40, 45 and 48). Four commands exist: "delivered, or handed
+   over", "not taken", which cancels the order, and the way back from each of them. The
+   settings are changed next door, in worker/setting-commands.js.
    ---------------------------------------------------------------------------
    This site stays the authority. KBOSS names the order, the revision its owner was looking
    at and an id for the press; the database decides, under the triggers /admin answers to
@@ -12,10 +13,14 @@
 
    Cancelling takes an order out of the sales, so the key alone does not allow it: the owner
    switches it on as well (COMMAND_CANCEL = 'on'). It moves no money and tells nobody, not
-   the guest, not the kitchen and not the payment provider. */
+   the guest, not the kitchen and not the payment provider.
+
+   The two ways back need a switch of their own (COMMAND_UNDO = 'on'); putting a cancelled
+   order back brings its sale back, so it needs the cancelling switch too. */
 
 import { transitionStatement, DB_NOW, NEEDS } from './admin/fulfilment.js';
 import { moneyState, NO_CHARGE_SQL } from './payments/store.js';
+import { REFUNDS_JSON, REFUNDS_COMPLETE } from './payments/refunds.js';
 
 const MAX_BYTES = 1024;
 const SHORTEST_KEY = 32;
@@ -46,15 +51,15 @@ export function refusal(status, code, message, facts = {}) {
 }
 
 /** The body, read no further than it may be long. Null when it is too long or not UTF-8. */
-async function boundedText(request) {
+async function boundedText(request, most) {
   const reader = request.body?.getReader();
   if (!reader) return '';
-  const bytes = new Uint8Array(MAX_BYTES);
+  const bytes = new Uint8Array(most);
   let length = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    if (length + value.length > MAX_BYTES) {
+    if (length + value.length > most) {
       await reader.cancel().catch(() => {});
       return null;
     }
@@ -68,23 +73,23 @@ async function boundedText(request) {
   }
 }
 
-const isUuid = (v) => typeof v === 'string' && UUID.test(v);
+export const isUuid = (v) => typeof v === 'string' && UUID.test(v);
 const isOrderId = (v) => typeof v === 'string' && /^[\w-]{1,64}$/.test(v);
 const isRevision = (v) => Number.isInteger(v) && v >= 0 && v <= 999999999;
 
 const PREVIEW = { orderId: isOrderId };
 const CONFIRM = { ...PREVIEW, commandId: isUuid, expectedRevision: isRevision };
-const CANCEL = {
+const RESTORE = {
   ...CONFIRM,
-  reason: (v) => typeof v === 'string' && Object.hasOwn(REASONS, v),
   expectedPayment: (v) => typeof v === 'string' && /^[a-z0-9:|_-]{1,160}$/.test(v)
 };
+const CANCEL = { ...RESTORE, reason: (v) => typeof v === 'string' && Object.hasOwn(REASONS, v) };
 
 /** The body when it has exactly these fields, each as it must be; otherwise null. */
-async function commandIn(request, fields) {
+export async function commandIn(request, fields, most = MAX_BYTES) {
   const type = (request.headers.get('content-type') || '').toLowerCase().replace(/\s/g, '');
   if (type !== 'application/json' && type !== 'application/json;charset=utf-8') return null;
-  const text = await boundedText(request);
+  const text = await boundedText(request, most);
   if (!text) return null;
   let body;
   try { body = JSON.parse(text); } catch { return null; }
@@ -120,6 +125,16 @@ const readBack = (db, { commandId, orderId }) => db.prepare(
      LEFT JOIN orders o ON o.id = ?2`
 ).bind(commandId, orderId);
 
+const orderAsItStands = (row) => (row.id === null ? null : {
+  id: row.id,
+  cancelled: !!row.cancelled_at,
+  fulfilled: !!row.fulfilment_source,
+  fulfilmentSource: row.fulfilment_source || null,
+  fulfilmentConfirmedAt: row.fulfilment_confirmed_at || null,
+  fulfilmentActor: row.fulfilment_source ? (row.last_actor || null) : null,
+  revision: row.revision
+});
+
 /** "Delivered", from KBOSS. The caller has checked the key. Returns `{status, body}`.
  *
  *  In this order: a command id that did something answers with exactly that, or is refused
@@ -139,15 +154,7 @@ export async function delivered(request, env) {
   ]);
   const row = results[2].results[0];
 
-  const order = row.id === null ? null : {
-    id: row.id,
-    cancelled: !!row.cancelled_at,
-    fulfilled: !!row.fulfilment_source,
-    fulfilmentSource: row.fulfilment_source || null,
-    fulfilmentConfirmedAt: row.fulfilment_confirmed_at || null,
-    fulfilmentActor: row.fulfilment_source ? (row.last_actor || null) : null,
-    revision: row.revision
-  };
+  const order = orderAsItStands(row);
   const facts = { commandId, order, receipt: null, readAt: row.read_at };
 
   if (row.c_order !== null) {
@@ -170,6 +177,8 @@ export async function delivered(request, env) {
 
 /** Cancelling is allowed only where the owner switched it on. */
 export const cancelIsOn = (env) => env.COMMAND_CANCEL === 'on';
+/** And so are the two ways back. */
+export const undoIsOn = (env) => env.COMMAND_UNDO === 'on';
 
 /* The payment as the owner is shown it, in one line the database can compare: for the
    payment verified to be for this order, then for one a browser only claimed, then the
@@ -190,6 +199,10 @@ const paymentJson = (column) => `CASE WHEN o.${column} IS NULL THEN NULL ELSE CO
                      'refunded', refunded_amount, 'currency', currency, 'failure_code', failure_code)
     FROM payments WHERE id = o.${column}), '{}') END`;
 
+/* Whether every refund of the order's payment is known with its day. Putting the order back
+   brings the sale back and leaves each refund on its own day, so it needs all of them. */
+const REFUNDS_TOLD = `COALESCE((SELECT ${REFUNDS_COMPLETE} FROM payments p WHERE p.id = o.payment_id), 1)`;
+
 /* The order and its money as they stand, in one row, on the database's clock. */
 const cancelReadBack = (db, orderId, commandId) => db.prepare(
   `SELECT c.order_id AS c_order, c.action AS c_action, c.expected_revision AS c_expected,
@@ -199,6 +212,8 @@ const cancelReadBack = (db, orderId, commandId) => db.prepare(
           ${paymentJson('payment_id')} AS verified, ${paymentJson('claimed_payment_id')} AS claimed,
           CASE WHEN o.id IS NOT NULL THEN ${PAYMENT_STATE} END AS payment_state,
           ${ALL_RETURNED} AS all_returned, ${DB_NOW} AS read_at,
+          (SELECT ${REFUNDS_JSON} FROM payments p WHERE p.id = o.payment_id) AS refunds,
+          ${REFUNDS_TOLD} AS refunds_complete,
           strftime('%Y-%m-%dT%H:%M:%fZ', o.created_at) AS placed_at
      FROM (SELECT 1) AS one
      LEFT JOIN order_commands c ON c.command_id = ?2
@@ -298,5 +313,127 @@ export async function cancelled(request, env) {
   if (row.payment_state !== expectedPayment) {
     return no('payment_changed', 'The payment changed meanwhile. Nothing was written.');
   }
+  throw new Error('a command that could be applied was not');
+}
+
+/* --- the two ways back --------------------------------------------------- */
+
+const backReceipt = (db, { commandId, orderId, expectedRevision, expectedPayment = null }, action, also = '') => db.prepare(
+  `INSERT INTO order_commands (command_id, order_id, action, expected_revision, revision, at,
+                               reason_code, expected_payment)
+   SELECT ?1, o.id, '${action}', o.revision, o.revision + 1, ${DB_NOW}, NULL, ?4
+     FROM orders o
+    WHERE o.id = ?2 AND o.revision = ?3 AND ${NEEDS[action]} ${also}
+      AND NOT EXISTS (SELECT 1 FROM order_commands WHERE command_id = ?1)`
+).bind(commandId, orderId, expectedRevision, expectedPayment);
+
+/* The order as it stands, its money, and each refund with its day: what the owner is shown
+   before putting it back. `payment.state` says the refunds too. */
+function restoreFacts(row) {
+  const facts = cancelFacts(row);
+  if (!facts.order) return { ...facts, refunds: null };
+  facts.payment.state = `${row.payment_state}|r${row.refunds_complete}`;
+  return { ...facts, refunds: { complete: !!row.refunds_complete, items: JSON.parse(row.refunds || '[]') } };
+}
+
+/** Why this order's money is too unclear to say what putting it back would do; null if it is
+ *  clear. Money that went back with its days known is clear: it stays gone. */
+function unclear({ payment: { verified, claimed }, refunds }) {
+  if (!refunds.complete) return 'refunds_unresolved';
+  if (claimed && claimed.money !== 'none') return 'payment_unclear';
+  if (verified && verified.money === 'manual' && !['refunded', 'partially_refunded'].includes(verified.status)) {
+    return 'payment_unclear';
+  }
+  return null;
+}
+const UNCLEAR = {
+  refunds_unresolved: 'Not every refund of this payment is known. Nothing was written.',
+  payment_unclear: 'What was paid for this order is not certain. Nothing was written.'
+};
+
+/** A cancelled order and its money, for the owner to look at before putting it back. */
+export async function restorePreview(request, env) {
+  const asked = await commandIn(request, PREVIEW);
+  if (!asked) return refusal(400, 'bad_command', 'The question is not in the agreed form.');
+  const { results } = await cancelReadBack(env.DB, asked.orderId, '').all();
+  const facts = restoreFacts(results[0]);
+  if (!facts.order) return refusal(404, 'unknown_order', 'There is no such order.', facts);
+  return { status: 200, body: { version: 1, outcome: 'preview', ...facts, unclear: unclear(facts) } };
+}
+
+/** "Put it back", from KBOSS: the order counts again. Nobody is told, no money moves, and what
+ *  was paid back stays paid back. Precedence as for `cancelled`. */
+export async function restored(request, env) {
+  const command = await commandIn(request, RESTORE);
+  if (!command) return refusal(400, 'bad_command', 'The command is not in the agreed form.');
+  const { commandId, orderId, expectedRevision, expectedPayment } = command;
+
+  // Asked first, because whether the money is clear is judged here and not in SQL. The database
+  // compares the very line that was judged again, so nothing can have moved in between.
+  const seen = restoreFacts((await cancelReadBack(env.DB, orderId, commandId).all()).results[0]);
+  const clear = !!seen.order && !unclear(seen) && seen.payment.state === expectedPayment;
+  const results = await env.DB.batch([
+    backReceipt(env.DB, command, 'restore',
+      `AND ${clear ? '1' : '0'} = 1 AND (${PAYMENT_STATE} || '|r' || ${REFUNDS_TOLD}) = ?4`),
+    transitionStatement(env.DB, {
+      id: orderId, revision: expectedRevision, action: 'restore', source: 'owner_admin', command: commandId
+    }),
+    cancelReadBack(env.DB, orderId, commandId)
+  ]);
+  const row = results[2].results[0];
+  const facts = { commandId, ...restoreFacts(row), receipt: null };
+  const no = (code, message) => refusal(409, code, message, facts);
+
+  if (row.c_order !== null) {
+    const same = row.c_order === orderId && row.c_action === 'restore' && row.c_expected === expectedRevision
+      && row.c_payment === expectedPayment;
+    if (!same) {
+      return refusal(409, 'command_reused', 'This command was already used for something else.',
+        { ...facts, order: null, payment: null, refunds: null });
+    }
+    return { status: 200, body: { version: 1, outcome: 'applied', ...facts, receipt: {
+      orderId: row.c_order, action: 'restore', expectedRevision: row.c_expected, revision: row.c_revision, at: row.c_at
+    } } };
+  }
+  if (!facts.order) return refusal(404, 'unknown_order', 'There is no such order.', facts);
+  if (facts.order.revision !== expectedRevision) return no('changed', 'The order changed meanwhile. Nothing was written.');
+  if (!facts.order.cancelled) return { status: 200, body: { version: 1, outcome: 'already', ...facts } };
+  const why = unclear(facts);
+  if (why) return no(why, UNCLEAR[why]);
+  return no('payment_changed', 'The payment changed meanwhile. Nothing was written.');
+}
+
+/** "Not delivered after all", from KBOSS: the confirmation is taken back and the order is open
+ *  again, whoever confirmed it. No figure moves. */
+export async function retracted(request, env) {
+  const command = await commandIn(request, CONFIRM);
+  if (!command) return refusal(400, 'bad_command', 'The command is not in the agreed form.');
+  const { commandId, orderId, expectedRevision } = command;
+
+  const results = await env.DB.batch([
+    backReceipt(env.DB, command, 'retract'),
+    transitionStatement(env.DB, {
+      id: orderId, revision: expectedRevision, action: 'retract', source: 'owner_admin', command: commandId
+    }),
+    readBack(env.DB, command)
+  ]);
+  const row = results[2].results[0];
+  const order = orderAsItStands(row);
+  const facts = { commandId, order, receipt: null, readAt: row.read_at };
+
+  if (row.c_order !== null) {
+    if (row.c_order !== orderId || row.c_action !== 'retract' || row.c_expected !== expectedRevision) {
+      return refusal(409, 'command_reused', 'This command was already used for something else.',
+        { ...facts, order: null });
+    }
+    return { status: 200, body: { version: 1, outcome: 'applied', ...facts, receipt: {
+      orderId: row.c_order, action: 'retract', expectedRevision: row.c_expected, revision: row.c_revision, at: row.c_at
+    } } };
+  }
+  if (!order) return refusal(404, 'unknown_order', 'There is no such order.', facts);
+  if (order.revision !== expectedRevision || order.cancelled) {
+    return refusal(409, 'changed', 'The order changed meanwhile. Nothing was written.', facts);
+  }
+  if (!order.fulfilled) return { status: 200, body: { version: 1, outcome: 'already', ...facts } };
   throw new Error('a command that could be applied was not');
 }

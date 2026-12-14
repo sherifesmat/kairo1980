@@ -224,3 +224,12 @@ npm run test:e2e  # the customer journey in a real browser, against a real Worke
 replaced so declines, replays, lost callbacks and amount mismatches can
 actually be produced. `tests/e2e` covers what only a browser can prove: what
 the guest sees at each step, and what reaches the restaurant afterwards.
+
+## Refunds
+
+A refund is made in PayPal, never here. Its webhook writes one row in `payment_refunds`:
+PayPal's own id for the refund, the amount, and the moment the money went back by PayPal's
+clock. `payments.status` and `refunded_amount` follow from that row (migration 0013), and
+PayPal is told "received" only once it is written. A message that does not plainly say all of
+that is kept in `payment_refund_problems` and changes no figure: the orders report then says
+`refunds.complete: false` for that order.

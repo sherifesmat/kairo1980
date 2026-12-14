@@ -24,9 +24,9 @@ const ALLOWED_FROM = {
      kitchen, never be discarded as an illegal move (DP-25-01). */
   captured: ['created', 'approved', 'pending', 'failed', 'cancelled'],
   failed: ['created', 'approved', 'pending'],
-  cancelled: ['created', 'approved', 'pending'],
-  refunded: ['captured', 'partially_refunded'],
-  partially_refunded: ['captured', 'partially_refunded']
+  cancelled: ['created', 'approved', 'pending']
+  // `refunded` and `partially_refunded` follow from a row in `payment_refunds` and from
+  // nothing else (payments/refunds.js, migration 0013).
 };
 
 const now = () => new Date().toISOString();
@@ -80,6 +80,12 @@ export function getByProviderOrder(db, provider, providerOrderId) {
   ).bind(provider, providerOrderId).first();
 }
 
+export function getByCapture(db, provider, captureId) {
+  return db.prepare(
+    'SELECT * FROM payments WHERE provider = ?1 AND capture_id = ?2'
+  ).bind(provider, captureId).first();
+}
+
 /**
  * Move a payment to `status`, but only from a status it may legally come from.
  * Returns { changed, payment }. `changed: false` means somebody got there
@@ -112,7 +118,6 @@ export async function settle(db, id, status, fields = {}) {
   put('payer_id', fields.payerId);
   put('failure_code', fields.failureCode);
   put('failure_message', fields.failureMessage);
-  if (fields.refundedAmount != null) put('refunded_amount', fields.refundedAmount);
   if (status === 'captured') { binds.push(ts); set.push(`captured_at = ?${binds.length}`); }
 
   const placeholders = from.map((_, i) => `?${binds.length + i + 1}`).join(',');

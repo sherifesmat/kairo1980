@@ -301,6 +301,28 @@ export function identifyEvent(event) {
   };
 }
 
+/** What an event says about money going back, read strictly: nothing is filled in. PayPal
+ *  sends the refund itself as the resource; a reversal is a dispute or a bank taking it. */
+export function refundIn(event) {
+  const r = event?.resource || {};
+  const value = r.amount?.value;
+  const at = typeof r.create_time === 'string' && /(Z|[+-]\d{2}:\d{2})$/.test(r.create_time)
+    ? Date.parse(r.create_time) : NaN;
+  const cents = typeof value === 'string' && /^\d{1,6}\.\d{2}$/.test(value) ? Number(value.replace('.', '')) : 0;
+  return {
+    reversal: event?.event_type === 'PAYMENT.CAPTURE.REVERSED',
+    completed: r.status === 'COMPLETED',
+    refundId: typeof r.id === 'string' && r.id.length <= 64 ? r.id : null,
+    amount: cents,
+    currency: r.amount?.currency_code ?? null,
+    // A moment ahead is the two clocks; more is not a time anything happened at.
+    at: Number.isFinite(at) && at <= Date.now() + 300000 ? new Date(at).toISOString() : null,
+    // The capture it came out of, for a resource that does not carry our own id.
+    captureId: (r.links || []).filter((l) => l?.rel === 'up')
+      .map((l) => /\/captures\/([\w-]{1,64})$/.exec(String(l.href))?.[1]).find(Boolean) ?? null
+  };
+}
+
 /* --- one-time setup -------------------------------------------------------
    Registering the webhook through the API rather than the dashboard means the
    id is created and stored without anyone copying it by hand. Idempotent: an

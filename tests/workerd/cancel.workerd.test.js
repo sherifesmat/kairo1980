@@ -42,7 +42,7 @@ const OLD = 'SELECT command_id, order_id, action, expected_revision, revision, a
 
 before(async () => {
   mkdirSync(join(root, 'migrations'));
-  for (const file of readdirSync('migrations').filter((f) => f !== LAST)) {
+  for (const file of readdirSync('migrations').filter((f) => f < LAST)) {
     copyFileSync(join('migrations', file), join(root, 'migrations', file));
   }
   writeFileSync(config, JSON.stringify({ name: 'test', compatibility_date: '2026-07-26', d1_databases: [
@@ -61,7 +61,10 @@ before(async () => {
   }
   was = { receipts: await rows(OLD), events: await rows('SELECT * FROM order_events'), orders: await rows('SELECT * FROM orders') };
   await proxy.dispose();
-  copyFileSync(join('migrations', LAST), join(root, 'migrations', LAST));
+  // And everything after it, as the live site gets it: the code here needs the newest schema.
+  for (const file of readdirSync('migrations').filter((f) => f >= LAST)) {
+    copyFileSync(join('migrations', file), join(root, 'migrations', file));
+  }
   migrate();
   await open();
 }, { timeout: 120000 });

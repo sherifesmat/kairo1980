@@ -34,25 +34,25 @@
 import { CONFIG } from './site-data.js';
 import { dayOf, nextMidnight, nextTimeOfDay, instantOf } from './berlin.js';
 
-const ORDERING = 'ordering';
-const HOURS = 'hours';
-const PICKUP_HOURS = 'pickup_hours';
-const SERVICE_MODE = 'service_mode';
+export const ORDERING = 'ordering';
+export const HOURS = 'hours';
+export const PICKUP_HOURS = 'pickup_hours';
+export const SERVICE_MODE = 'service_mode';
 export function serviceMode(value) {
   return value === 'pickup' || value === 'delivery' ? value : (CONFIG.service?.mode || 'delivery');
 }
-function pickupHours() { return normaliseHours(CONFIG.service?.pickupHours) || defaultHours(); }
+export function pickupHours() { return normaliseHours(CONFIG.service?.pickupHours) || defaultHours(); }
 export async function writeServiceMode(env, value) {
   if (value !== 'pickup' && value !== 'delivery') return false;
   await put(env, SERVICE_MODE, value);
   return true;
 }
-const SOLDOUT = 'soldout';
-const EXTENSION = 'extension';
-const SHIFT = 'shift';
-const HOLIDAY = 'holiday';
+export const SOLDOUT = 'soldout';
+export const EXTENSION = 'extension';
+export const SHIFT = 'shift';
+export const HOLIDAY = 'holiday';
 const PRICES = 'prices';
-const ADDONS = 'addons';
+export const ADDONS = 'addons';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -95,6 +95,14 @@ export const SHAPES = {
   [HOLIDAY]: (v) => isObject(v) && DATE.test(String(v.from)) && DATE.test(String(v.until)) && v.until > v.from
 };
 
+/* Every setting with how often it was changed (migration 0013), also one that was taken away:
+   that is what tells two changes within one second apart, for a cached page as for a command. */
+export const SETTINGS_SQL = `SELECT s.key, s.value, s.updated_at, COALESCE(g.generation, 0) AS generation
+    FROM settings s LEFT JOIN setting_generations g ON g.key = s.key
+  UNION ALL
+  SELECT g.key, NULL, NULL, g.generation FROM setting_generations g
+   WHERE NOT EXISTS (SELECT 1 FROM settings s WHERE s.key = g.key)`;
+
 export async function readSettings(env, { fresh = false } = {}) {
   /* No database bound at all — a preview deployment, or a caller that only
      wanted a price. The published defaults are a complete answer, and the
@@ -125,11 +133,11 @@ export async function readSettings(env, { fresh = false } = {}) {
   const held = cache.get(env.DB);
   if (!fresh && held && held.until > Date.now()) return held.value;
 
-  let rows = [];
+  let all = [];
   let unreadable = false;
   try {
-    const result = await env.DB.prepare('SELECT key, value, updated_at FROM settings').all();
-    rows = result.results || [];
+    const result = await env.DB.prepare(SETTINGS_SQL).all();
+    all = result.results || [];
   } catch (err) {
     // A settings table that cannot be read must never take the site down: the
     // published defaults are a complete, correct answer.
@@ -140,6 +148,18 @@ export async function readSettings(env, { fresh = false } = {}) {
        and worker/pricing.js refuses to price rather than guess. */
     unreadable = true;
   }
+
+  const value = settingsFrom(all, unreadable);
+  cache.set(env.DB, { value, until: Date.now() + CACHE_MS });
+  return value;
+}
+
+/** The settings in force, from the rows SETTINGS_SQL read. One reading of them, for a page,
+ *  for an order's admission and for a command from KBOSS (worker/setting-commands.js). */
+export function settingsFrom(all, unreadable = false) {
+  const rows = all.filter((r) => r.value !== null);
+  const generations = {};
+  for (const r of all) generations[r.key] = r.generation;
 
   const raw = {};
   const unparsed = new Set();
@@ -161,7 +181,9 @@ export async function readSettings(env, { fresh = false } = {}) {
        (WEBSITE_AFTER_HOURS WA11-02). Only the shape is checked here; an
        override that is well formed and merely over is legitimate. */
     || Object.keys(SHAPES).some((k) => k in raw && !SHAPES[k](raw[k]));
-  const value = {
+  const version = (key) => ((rows.find((r) => r.key === key) || {}).updated_at || '0')
+    + '.' + (generations[key] || 0);
+  return {
     ordering: normaliseOrdering(raw[ORDERING]),
     serviceMode: mode,
     hours: { ...(custom || (mode === "pickup" ? pickupHours() : defaultHours())), pickupOnly: mode === "pickup" },
@@ -189,10 +211,10 @@ export async function readSettings(env, { fresh = false } = {}) {
        copy stale at once — and an unchanged one still answers 304. Without it,
        `must-revalidate` would keep revalidating its way to the same stale
        body, because the asset behind it never changed. */
-    hoursVersion: mode + ':' + ((rows.find((r) => r.key === hoursKey) || {}).updated_at || '0') + ':' + ((rows.find((r) => r.key === SERVICE_MODE) || {}).updated_at || '0'),
+    hoursVersion: mode + ':' + version(hoursKey) + ':' + version(SERVICE_MODE),
     // Pages state which dishes are sold out, so the ETag has to move when the
     // answer does — exactly as it does for the hours.
-    soldOutVersion: (rows.find((r) => r.key === SOLDOUT) || {}).updated_at || '0',
+    soldOutVersion: version(SOLDOUT),
     /* Prices the restaurant has changed since the menu was published, in
        cents, by the id the till uses. Only ever consulted for an id that has a
        price on the current menu — see priceOf() in worker/pricing.js — so a
@@ -205,11 +227,8 @@ export async function readSettings(env, { fresh = false } = {}) {
     addons: normaliseAddons(raw[ADDONS]),
     unreadable,
     corrupt,
-    pricesVersion: (rows.find((r) => r.key === PRICES) || {}).updated_at || '0'
+    pricesVersion: version(PRICES)
   };
-
-  cache.set(env.DB, { value, until: Date.now() + CACHE_MS });
-  return value;
 }
 
 /* --- the emergency switch ------------------------------------------------
@@ -230,7 +249,7 @@ export async function readSettings(env, { fresh = false } = {}) {
    it does not ship. Adding a fourth is a line here and three lines in the T
    table in order.js, which is the correct amount of work for a new sentence in
    three languages. */
-const REASONS = ['demand', 'emergency', 'holiday'];
+export const REASONS = ['demand', 'emergency', 'holiday'];
 
 function normaliseOrdering(value, now = Date.now()) {
   if (!value || value.open !== false) return { open: true, reason: null, resumesAt: null };
@@ -304,7 +323,7 @@ export async function openOrdering(env) {
 
 /* --- the opening hours --------------------------------------------------- */
 
-function defaultHours() {
+export function defaultHours() {
   const h = (CONFIG && CONFIG.hours) || {};
   return {
     deliveryFrom: TIME.test(String(h.deliveryFrom || '')) ? String(h.deliveryFrom) : '',
@@ -528,7 +547,7 @@ export async function resetAddons(env) {
    Stored as { id: markedAt }, not as a bare list, so /admin can say how long a
    dish has been off and nothing quietly stays sold out for a fortnight. */
 
-function normaliseSoldOut(value) {
+export function normaliseSoldOut(value) {
   const out = {};
   if (!value || typeof value !== 'object') return out;
   for (const [id, at] of Object.entries(value)) {
@@ -711,7 +730,7 @@ export async function clearDeliveryShift(env) {
 
 /* Long enough for a summer closing, short enough that a mistyped year is
    refused rather than announced for eleven months. */
-const HOLIDAY_MAX_DAYS = 90;
+export const HOLIDAY_MAX_DAYS = 90;
 const DAY_MS = 86400000;
 
 /* Exported for the tests, which have to be able to ask what this says on a
