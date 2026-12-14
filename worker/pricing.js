@@ -21,8 +21,9 @@
        was priced as an order with no fee, which is how "68799 Reilingen" was
        charged nothing (KBOSS DELIVERY_PRICING round 20). */
 
-import { CONFIG, menuData, effectiveMenu, effectiveSoldOut, zoneFor } from './site-data.js';
-import { readSettings, forgetCache } from './settings.js';
+import { CONFIG, menuData, revisionNow, effectiveMenu, effectiveSoldOut, zoneFor } from './site-data.js';
+import { menuIsTold } from './menu-document.js';
+import { readSettings, forgetCache, MENU, PRICES, ADDONS } from './settings.js';
 
 export const MAX_ITEMS = 200;
 
@@ -54,8 +55,6 @@ function minimumApplies(type, business) {
  */
 export async function quote(env, req) {
   checkRequestShape(req);
-  const published = await menuData(env);
-
   /* THE ONE REFUSAL ON THIS SITE. An unknown postcode, a closed slot and a
      sub-minimum basket are all warnings that let the order through, because
      the guest may be right and we may be wrong. A dish the kitchen has run out
@@ -64,7 +63,8 @@ export async function quote(env, req) {
      the browser is not to be trusted with the answer. */
   // An order must honor the current mode, not another isolate's five-second page cache.
   forgetCache(env);
-  const { soldOut, prices: overrides, addons, unreadable, serviceMode } = await readSettings(env);
+  const settings = await readSettings(env, { fresh: true });
+  const { soldOut, prices: overrides, addons, unreadable, serviceMode } = settings;
   if (serviceMode === "pickup" && req.type !== "pickup") {
     throw new PricingError("pickup_only", "We currently offer pickup only. Please select pickup.");
   }
@@ -72,9 +72,18 @@ export async function quote(env, req) {
      have shown a price the restaurant set at /admin; the defaults are not the
      same claim. The guest is offered the way this site always offers when a
      payment cannot be taken: send the order and pay on arrival. */
-  if (unreadable) {
+  if (unreadable || !menuIsTold(settings)) {
     throw new PricingError('prices_unavailable', 'Prices cannot be confirmed right now.');
   }
+  /* The guest orders from the menu they read: its prices, and what it said is in a dish. A
+     basket filled from another one is not priced from this one, not even at the same total. A
+     page that names none is from before pages did, and is taken only while the menu is the one
+     those pages had. (KBOSS loop PRODUCT round 51, C.6) */
+  const revision = await revisionNow(env, settings);
+  if (req.menu === undefined || req.menu === null ? settings.menu : req.menu !== revision) {
+    throw new PricingError('menu_changed', 'The menu has changed. Please reload the page and choose again.');
+  }
+  const published = await menuData(env, settings);
   // The extras offered today — the menu's, or the setup saved at /admin/extras.
   const { dishes, addonGroups } = effectiveMenu(published, addons);
   const unavailable = effectiveSoldOut(dishes, soldOut);
@@ -114,6 +123,8 @@ export async function quote(env, req) {
   if (total <= 0) throw new PricingError('zero_total', 'Nothing to pay');
 
   return {
+    // What this was priced from; it must still be so when it is written (menuStands).
+    menu: { revision, generations: MENU_ROWS.map((key) => settings.generations[key] || 0) },
     lines,
     subtotal,
     discount,
@@ -131,6 +142,23 @@ export async function quote(env, req) {
     belowMinimum: !!(zone && minimumApplies(type, business) &&
                      subtotal < zone.minimum * 100)
   };
+}
+
+const MENU_ROWS = [MENU, PRICES, ADDONS];
+
+/** The condition, for the statement that writes an order or a payment, that the menu it was
+ *  priced from is still the one in force: `n` is the first of three parameters, the menu's
+ *  `generations`, or three nulls for what was priced earlier and is only written down now. */
+export const menuStands = (n) => `(?${n} IS NULL OR (${MENU_ROWS.map((key, i) =>
+  `COALESCE((SELECT generation FROM setting_generations WHERE key = '${key}'), 0) = ?${n + i}`).join(' AND ')}))`;
+
+/** Nothing was written: was it the menu? Then it is told as that. */
+export async function refuseIfMenuMoved(env, menu) {
+  if (!menu) return;
+  const row = await env.DB.prepare(`SELECT ${menuStands(1)} AS stands`).bind(...menu.generations).first();
+  if (!row.stands) {
+    throw new PricingError('menu_changed', 'The menu has changed. Please reload the page and choose again.');
+  }
 }
 
 /* --- one basket line ---------------------------------------------------------

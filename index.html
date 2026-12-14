@@ -194,10 +194,10 @@
      `defer` keeps that order while letting all four download in parallel
      without blocking the parser. -->
 <script src="lang.js" defer></script>
-<script src="zones.js?v=po21-1" defer></script>
-<script src="postcode.js?v=po21-1" defer></script>
-<script src="config.js?v=po21-1" defer></script>
-<script src="order.js?v=po21-1" defer></script>
+<script src="zones.js?v=menu-1" defer></script>
+<script src="postcode.js?v=menu-1" defer></script>
+<script src="config.js?v=menu-1" defer></script>
+<script src="order.js?v=menu-1" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -402,6 +402,9 @@
          where to eat tomorrow. -->
     <p class="order-off" hidden></p>
 
+    <!-- The whole menu stands between these two markers. A menu sent from KBOSS takes its
+         place (worker/menu-document.js); until then this one is in force. -->
+    <!--menu:start-->
     <!-- What may be added to a dish, defined once. A ref names a dish on this
          menu and carries neither a price nor a name: both are read from that
          dish's own row, so Salata Baladi costs the same wherever it is offered.
@@ -593,7 +596,7 @@
 
     <div class="cat-head"><h3 class="cat-name t" data-de="Desserts & Süßes" data-en="Desserts & Sweets" data-ar="الحلو">Desserts & Süßes</h3><div class="cat-line"></div></div>
 
-    <div class="mitem" data-item="schokoladentoertchen" data-price="7.00" data-allergens="gluten eggs milk" data-traces="soy celery crustaceans nuts sesame mustard fish sulphites molluscs lupin peanuts">
+    <div class="mitem" data-item="schokoladentoertchen" data-price="7.00" data-allergens="gluten eggs milk" data-traces="crustaceans fish peanuts soy celery mustard sesame sulphites lupin molluscs nuts">
       <div>
         <div class="mname t" data-de="Schokoladentörtchen" data-en="Schokoladentörtchen" data-ar="تارت شوكولاتة">Schokoladentörtchen</div>
         <p class="mdesc t" data-de="Lauwarmes Schokoladentörtchen mit flüssigem Kern – der perfekte Abschluss zu unserem Menü." data-en="Warm chocolate fondant with a liquid centre – the perfect ending to our menu." data-ar="تارت شوكولاتة دافية بقلب سايح — أحلى ختام للأكل.">Lauwarmes Schokoladentörtchen mit flüssigem Kern – der perfekte Abschluss zu unserem Menü.</p>
@@ -611,7 +614,7 @@
       <div class="mprice">14,50 €</div>
     </div>
 
-    <div class="mitem" data-item="sakalans" data-price="12.50" data-allergens="gluten milk sesame walnuts">
+    <div class="mitem" data-item="sakalans" data-price="12.50" data-allergens="gluten milk walnuts sesame">
       <div>
         <div class="mname t" data-de="Sakalans" data-en="Sakalans" data-ar="سقلانس">Sakalans</div>
         <p class="mdesc t" data-de="Ein beliebter ägyptischer Süß-Snack mit cremiger Halawa, Honig und Mascarpone in unserem exklusiven ägyptischen Brot. Ergänzt mit knusprigen Walnüssen. Süß, cremig und angenehm harmonisch." data-en="A popular Egyptian sweet snack with creamy Halawa, honey and mascarpone in our exclusive Egyptian bread. Complemented with crunchy walnuts. Sweet, creamy and pleasantly harmonious." data-ar="سناك حلو مصري محبوب: حلاوة طحينية كريمي وعسل ومسكربوني في العيش المصري بتاعنا، ومعاهم عين جمل مقرمش. حلو وكريمي ومتوازن.">Ein beliebter ägyptischer Süß-Snack mit cremiger Halawa, Honig und Mascarpone in unserem exklusiven ägyptischen Brot. Ergänzt mit knusprigen Walnüssen. Süß, cremig und angenehm harmonisch.</p>
@@ -638,6 +641,7 @@
     <div class="mitem" data-item="fritz-orange-0-33-l" data-price="3.90" data-allergens=""><div><div class="mname t" data-de="Fritz Orange (0,33 l)" data-en="Fritz Orange (0,33 l)" data-ar="Fritz Orange (0.33 لتر)">Fritz Orange (0,33 l)</div></div><div class="mprice">3,90 €</div></div>
     <div class="mitem" data-item="fritz-zero-kola-0-33-l" data-price="3.90" data-allergens="" data-additives="colour sweeteners phenylalanine" data-caffeine="1"><div><div class="mname t" data-de="Fritz Zero Kola (0,33 l)" data-en="Fritz Zero Kola (0,33 l)" data-ar="Fritz Zero Kola (0.33 لتر)">Fritz Zero Kola (0,33 l)</div></div><div class="mprice">3,90 €</div></div>
     <div class="mitem" data-item="hausgemachter-karkadeh-0-5-l" data-price="4.50" data-allergens=""><div><div class="mname t" data-de="Hausgemachter Karkadeh (0,5 l)" data-en="Hausgemachter Karkadeh (0,5 l)" data-ar="كركديه بيتي (0.5 لتر)">Hausgemachter Karkadeh (0,5 l)</div><p class="mdesc t" data-de="Traditionelles ägyptisches Hibiskusgetränk mit erfrischend fruchtiger Note." data-en="Traditional Egyptian hibiscus drink with a refreshingly fruity note." data-ar="مشروب الكركديه المصري التقليدي بطعم فاكهي منعش.">Traditionelles ägyptisches Hibiskusgetränk mit erfrischend fruchtiger Note.</p></div><div class="mprice">4,50 €</div></div>
+    <!--menu:end-->
   </div>
 </section>
 

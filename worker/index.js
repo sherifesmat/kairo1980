@@ -11,7 +11,7 @@
    server says what it COSTS. No amount, price, discount or fee is ever read
    from the request body. */
 
-import { quote, PricingError, toAmount } from './pricing.js';
+import { quote, PricingError, toAmount, refuseIfMenuMoved } from './pricing.js';
 import { CONFIG } from './site-data.js';
 import * as store from './payments/store.js';
 import { providerFor, providerForMethod, availableMethods, publicKeys } from './payments/providers.js';
@@ -30,7 +30,7 @@ import {
   commandKey, delivered, cancelled, cancelPreview, restored, restorePreview, retracted, cancelIsOn, undoIsOn,
   refusal as commandRefusal
 } from './commands.js';
-import { changeSetting, settingsLook, settingsAreOn } from './setting-commands.js';
+import { changeSetting, settingsLook, settingsAreOn, changeMenu, menuLook, menuIsOn } from './setting-commands.js';
 import { claim, refuseFenced, answerFromRow, payloadDigest, validCheckoutId } from './checkout.js';
 
 const JSON_HEADERS = {
@@ -117,6 +117,8 @@ async function route(request, env, ctx, url) {
   if (path === '/api/commands/orders/retracted' && method === 'POST') return commandDoor(request, env, whereBack(retracted));
   if (path === '/api/commands/settings/look' && method === 'POST') return commandDoor(request, env, settingsLook);
   if (path === '/api/commands/settings' && method === 'POST') return commandDoor(request, env, whereSet(changeSetting));
+  if (path === '/api/commands/menu/look' && method === 'POST') return commandDoor(request, env, menuLook);
+  if (path === '/api/commands/menu' && method === 'POST') return commandDoor(request, env, whereMenu(changeMenu));
 
   if (path === '/api/orders/announce' && method === 'POST') return announceOrder(request, env, ctx);
 
@@ -304,8 +306,9 @@ async function createPayment(request, env, url) {
     brandName: 'KAIRO 1980'
   });
 
-  await store.create(env.DB, {
+  const kept = await store.create(env.DB, {
     id,
+    menu: q.menu,
     reference,
     provider: provider.name,
     providerOrderId: created.providerOrderId,
@@ -320,6 +323,11 @@ async function createPayment(request, env, url) {
     town: q.destination ? q.destination.town : null,
     lines: q.lines
   });
+  // Nothing was written, so the guest is never sent to pay for it.
+  if (!kept) {
+    await refuseIfMenuMoved(env, q.menu);
+    throw new Error('the payment was not written');
+  }
 
   return json({
     id,
@@ -660,7 +668,7 @@ const REFUSAL_TEXT = {
 export const DEFINITIVE_REFUSALS = Object.freeze([
   ...Object.keys(REFUSAL_STATUS),
   'bad_request', 'empty_cart', 'invalid_choice', 'invalid_request', 'invalid_type',
-  'pickup_only', 'postcode_not_listed', 'prices_unavailable', 'sold_out', 'too_large', 'too_many_items',
+  'menu_changed', 'pickup_only', 'postcode_not_listed', 'prices_unavailable', 'sold_out', 'too_large', 'too_many_items',
   'unknown_item', 'zero_total'
 ]);
 
@@ -1189,6 +1197,9 @@ const whereBack = (carryOut) => (request, env) => (undoIsOn(env)
 const whereSet = (carryOut) => (request, env) => (settingsAreOn(env)
   ? carryOut(request, env)
   : commandRefusal(503, 'settings_off', 'Changing settings from KBOSS is not switched on.'));
+const whereMenu = (carryOut) => (request, env) => (menuIsOn(env)
+  ? carryOut(request, env)
+  : commandRefusal(503, 'menu_off', 'Sending a menu from KBOSS is not switched on.'));
 
 async function settlement(request, env, url) {
   const denied = reportAuthFailure(request, env);

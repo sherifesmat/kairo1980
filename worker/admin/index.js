@@ -192,8 +192,10 @@ export async function handle(request, env, url) {
   if (path === '/admin/sales' && method === 'GET') return salesView.page(request, env, url);
   if (path === '/admin/dishes' && method === 'GET') return dishesView.page(request, env, url);
   if (path === '/admin/dishes' && method === 'POST') return dishesView.save(request, env);
+  if (path === '/admin/dishes/reset' && method === 'POST') return dishesView.reset(request, env);
   if (path === '/admin/prices' && method === 'GET') return pricesView.page(request, env, url);
   if (path === '/admin/prices' && method === 'POST') return pricesView.save(request, env);
+  if (path === '/admin/prices/reset' && method === 'POST') return pricesView.reset(request, env);
   if (path === '/admin/extras' && method === 'GET') return extrasView.page(request, env, url);
   if (path === '/admin/extras' && method === 'POST') return extrasView.save(request, env);
   if (path === '/admin/extras/reset' && method === 'POST') return extrasView.reset(request, env);

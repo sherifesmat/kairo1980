@@ -18,17 +18,17 @@
    drops out of every group by itself. A value that is not valid REFUSES THE
    WHOLE SAVE and the page comes back as it was typed. */
 
-import { layout, esc, newNonce, adminHeaders } from './pages.js';
-import { readSettings, writeAddons, resetAddons } from '../settings.js';
+import { layout, esc, newNonce, adminHeaders, menuMoved, menuDamaged } from './pages.js';
+import { readSettings, writeAddons, resetAddons, menuBase, baseOf, ADDONS } from '../settings.js';
 import { menuData, effectiveMenu } from '../site-data.js';
 
 const LANGS = ['de', 'en', 'ar'];
 
 /** What the page needs: the dishes by menu group, which of them can be an
  *  extra, and the setup in effect. */
-async function model(env, addons) {
-  const data = await menuData(env);
-  const effective = effectiveMenu(data, addons);
+async function model(env, settings) {
+  const data = await menuData(env, { ...settings, damaged: [] });
+  const effective = effectiveMenu(data, settings.addons);
   const included = new Set();
   for (const d of data.dishes.values()) d.includes.forEach((g) => included.add(g));
 
@@ -61,17 +61,22 @@ changed until they can — try again in a minute.</p>`;
   });
 }
 
+const damaged = (settings) => menuDamaged('Extras', 'extras', '/admin/extras/reset', menuBase(settings),
+  'Throw them away and use the extras of the menu');
+
 export async function page(request, env, url) {
-  const { addons, unreadable } = await readSettings(env);
-  if (unreadable) return unavailable();
-  const m = await model(env, addons);
+  const settings = await readSettings(env, { fresh: true });
+  if (settings.unreadable || settings.menu?.broken) return unavailable();
+  if (settings.damaged.includes(ADDONS)) return damaged(settings);
+  const { addons } = settings;
+  const m = await model(env, settings);
   const nonce = newNonce();
   const draft = {
     groups: m.groups.map((g) => ({ id: g.id, ...g.labels, max: String(g.max), refs: g.refs })),
     assigned: m.assigned,
     fresh: { de: '', en: '', ar: '', max: '1', refs: [] }
   };
-  return new Response(render({ nonce, m, draft, errors: [], custom: !!addons, saved: url.searchParams.get('saved') }),
+  return new Response(render({ nonce, m, draft, errors: [], custom: !!addons, settings, saved: url.searchParams.get('saved') }),
     { headers: adminHeaders(nonce) });
 }
 
@@ -138,23 +143,27 @@ export function readForm(form, m) {
 
 export async function save(request, env) {
   const form = await request.formData();
-  const { addons, unreadable } = await readSettings(env);
-  if (unreadable) return unavailable();
-  const m = await model(env, addons);
+  const settings = await readSettings(env, { fresh: true });
+  if (settings.unreadable || settings.menu?.broken) return unavailable();
+  if (settings.damaged.includes(ADDONS)) return damaged(settings);
+  if (baseOf(form) !== menuBase(settings)) return menuMoved('Extras', '/admin/extras');
+  const { addons } = settings;
+  const m = await model(env, settings);
   const { value, errors, draft } = readForm(form, m);
   if (errors.length) {
     const nonce = newNonce();
-    return new Response(render({ nonce, m, draft, errors, custom: !!addons, saved: null }), {
+    return new Response(render({ nonce, m, draft, errors, custom: !!addons, settings, saved: null }), {
       status: 400, headers: adminHeaders(nonce)
     });
   }
-  await writeAddons(env, value);
+  if (!await writeAddons(env, value, baseOf(form))) return menuMoved('Extras', '/admin/extras');
   return new Response(null, { status: 303, headers: { Location: '/admin/extras?saved=1', 'Cache-Control': 'no-store' } });
 }
 
 export async function reset(request, env) {
-  if ((await readSettings(env)).unreadable) return unavailable();
-  await resetAddons(env);
+  if ((await readSettings(env, { fresh: true })).unreadable) return unavailable();
+  const form = await request.formData();
+  if (!await resetAddons(env, baseOf(form))) return menuMoved('Extras', '/admin/extras');
   return new Response(null, { status: 303, headers: { Location: '/admin/extras?saved=reset', 'Cache-Control': 'no-store' } });
 }
 
@@ -215,7 +224,9 @@ export function adminLabels(groups, assigned, categories) {
   return labels;
 }
 
-export function render({ nonce, m, draft, errors, custom, saved }) {
+export function render({ nonce, m, draft, errors, custom, settings, saved }) {
+  const base = menuBase(settings);
+  const whose = settings.menu ? 'the menu last sent from KBOSS' : 'the website’s own menu';
   const names = (prefix, g) => `<div class="names">${LANGS.map((l) => `
     <label>${{ de: 'Deutsch', en: 'English', ar: 'العربية' }[l]}
       <input name="${prefix}:${l}" value="${esc(g[l] || '')}" maxlength="60" ${l === 'ar' ? 'dir="rtl"' : ''}></label>`).join('')}
@@ -254,14 +265,15 @@ export function render({ nonce, m, draft, errors, custom, saved }) {
   const body = `<h1>Extras</h1>
 <div class="sub">What a guest can add to a dish — a drink, a side, a sauce. An extra is a dish
 on the menu and costs what that dish costs (change it at <a href="/admin/prices">Prices</a>).
-${custom ? 'Currently using the extras saved here.' : 'Currently using the extras from the menu.'}
+${custom ? 'Currently using the extras saved here.' : `Currently using the extras of ${whose}.`}
 Once saved, a dish added to the menu later offers no extras until you tick it below.</div>
 
 ${saved === '1' ? '<p class="msg">Saved. Live now.</p>' : ''}
-${saved === 'reset' ? '<p class="msg">The extras are back to the menu’s.</p>' : ''}
+${saved === 'reset' ? '<p class="msg">The extras are back to those of ${whose}.</p>' : ''}
 ${errors.length ? `<div class="err"><b>Nothing was saved.</b><ul>${errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''}
 
 <form method="post" action="/admin/extras">
+  <input type="hidden" name="menu" value="${base}">
   <h2>Groups of extras</h2>
   ${draft.groups.map(groupBlock).join('') || '<p>No groups.</p>'}
 
@@ -279,7 +291,8 @@ ${errors.length ? `<div class="err"><b>Nothing was saved.</b><ul>${errors.map((e
 </form>
 
 ${custom ? `<form class="reset-all" method="post" action="/admin/extras/reset">
-  <button class="reset-btn" type="submit">Put the extras back to the menu’s</button>
+  <input type="hidden" name="menu" value="${base}">
+  <button class="reset-btn" type="submit">Put the extras back to those of ${whose}</button>
 </form>` : ''}`;
 
   return layout({ title: 'Extras', nonce, body, logout: true, back: '/admin', extraCss: CSS });

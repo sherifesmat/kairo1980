@@ -7,9 +7,9 @@
 
    The menu is the one source that cannot simply be imported: prices live on
    `.mitem[data-item][data-price]` elements. So it is read out of the published
-   index.html through the ASSETS binding and cached for the life of the
-   isolate. A price edit is a deploy, and a deploy is a new isolate, so the
-   cache cannot serve a stale price.
+   index.html through the ASSETS binding. A menu sent from KBOSS (the row
+   `menu`, worker/menu-document.js) takes its place in that same markup, so
+   there is one reading of a menu wherever it came from.
 
    A dish may also carry choices: its own (the KAIRO Bowl's base and topping,
    written inside its row) and shared add-on groups defined once on the page
@@ -23,6 +23,8 @@ import './browser-globals.js';
 import '../zones.js';
 import '../config.js';
 import '../postcode.js';
+
+import { withMenuInForce, menuRevision, menuIsTold } from './menu-document.js';
 
 export const CONFIG = globalThis.KAIRO_CONFIG;
 export const ZONES = globalThis.KAIRO_ZONES;
@@ -53,8 +55,8 @@ function malformed(what) {
   throw new Error('menu malformed: ' + what);
 }
 
-/* One cache per ASSETS binding. The binding is the same object for the life
-   of an isolate, so production reads index.html once per deploy; a test that
+/* One cache per ASSETS binding: index.html, which changes only with a deploy,
+   and the last menu read out of it, which is whichever is in force. A test that
    hands in its own markup gets its own parse instead of the first one made. */
 const cache = new WeakMap();
 
@@ -85,21 +87,35 @@ const CAT_RE = /<h3\b[^>]*\bclass="cat-name[^"]*"[^>]*\bdata-de="([^"]+)"/g;
  * Throws if the menu cannot be read — charging an amount we could not derive
  * from the published menu is never acceptable.
  */
-export async function menuData(env) {
-  const hit = cache.get(env.ASSETS);
-  if (hit) return hit;
+export async function menuData(env, settings) {
+  const html = await menuPage(env);
+  const held = cache.get(env.ASSETS);
+  const which = !menuIsTold(settings) ? 'unknown' : settings.menu ? settings.menu.identity : 'file';
+  if (held.which === which) return held.data;
 
-  const res = await env.ASSETS.fetch(new Request('https://kairo1980.de/index.html'));
-  if (!res.ok) throw new Error('menu unavailable: index.html returned ' + res.status);
-  const data = parseMenu(await res.text());
-  if (!data.dishes.size) throw new Error('menu unavailable: no priced items found in index.html');
-  cache.set(env.ASSETS, data);
+  const data = parseMenu(withMenuInForce(html, settings));
+  if (!data.dishes.size) throw new Error('menu unavailable: no priced items found');
+  Object.assign(held, { which, data });
   return data;
 }
 
+/** The page the menu stands on, as it was published. */
+export async function menuPage(env) {
+  const held = cache.get(env.ASSETS);
+  if (held) return held.html;
+  const res = await env.ASSETS.fetch(new Request('https://kairo1980.de/index.html'));
+  if (!res.ok) throw new Error('menu unavailable: index.html returned ' + res.status);
+  const html = await res.text();
+  cache.set(env.ASSETS, { html, which: null, data: null });
+  return html;
+}
+
+/** Which menu is in force, prices and extras of /admin included (menuRevision). */
+export const revisionNow = async (env, settings) => menuRevision(await menuPage(env), settings);
+
 /** id -> dish, in menu order. See menuData() for the shape. */
-export async function menu(env) {
-  return (await menuData(env)).dishes;
+export async function menu(env, settings) {
+  return (await menuData(env, settings)).dishes;
 }
 
 /** Derive availability without storing dependent switches. Unchecking a source

@@ -18,12 +18,26 @@
    switched off on Thursday because somebody ran out on Saturday and went home.
    That is the same reasoning the ordering switch carries an expiry for. */
 
-import { layout, esc, newNonce, adminHeaders } from './pages.js';
-import { readSettings, writeSoldOut } from '../settings.js';
+import { layout, esc, newNonce, adminHeaders, menuMoved, menuUnreadable, menuDamaged } from './pages.js';
+import { readSettings, writeSoldOut, menuBase, baseOf, SOLDOUT } from '../settings.js';
 import { menu, effectiveSoldOut } from '../site-data.js';
 
+const damaged = (settings) => menuDamaged('Dishes', 'list of what is sold out', '/admin/dishes/reset',
+  menuBase(settings), 'Start again with nothing sold out');
+
+/** Nothing is sold out: the way out of a list that cannot be read. */
+export async function reset(request, env) {
+  if ((await readSettings(env, { fresh: true })).unreadable) return menuUnreadable('Dishes');
+  if (!await writeSoldOut(env, [], {}, baseOf(await request.formData()))) return menuMoved('Dishes', '/admin/dishes');
+  return new Response(null, { status: 303, headers: { Location: '/admin/dishes?saved=1', 'Cache-Control': 'no-store' } });
+}
+
 export async function page(request, env, url) {
-  const [{ soldOut }, dishes] = await Promise.all([readSettings(env), menu(env)]);
+  const settings = await readSettings(env, { fresh: true });
+  if (settings.unreadable || settings.menu?.broken) return menuUnreadable('Dishes');
+  if (settings.damaged.includes(SOLDOUT)) return damaged(settings);
+  const { soldOut } = settings;
+  const dishes = await menu(env, { ...settings, damaged: [] });
   const nonce = newNonce();
   /* Grouped and ordered exactly as the printed menu is — NOT alphabetically.
      Someone hunting for a dish mid-service looks where the menu puts it, and
@@ -47,14 +61,17 @@ export async function page(request, env, url) {
   }
 
   return new Response(
-    render({ nonce, soldOut, unavailable: effectiveSoldOut(dishes, soldOut), groups, saved: url.searchParams.has('saved') }),
+    render({ nonce, soldOut, unavailable: effectiveSoldOut(dishes, soldOut), groups, base: menuBase(settings), saved: url.searchParams.has('saved') }),
     { headers: adminHeaders(nonce) }
   );
 }
 
 export async function save(request, env) {
   const form = await request.formData();
-  const { soldOut } = await readSettings(env);
+  const settings = await readSettings(env, { fresh: true });
+  if (settings.unreadable) return menuUnreadable('Dishes');
+  if (settings.damaged.includes(SOLDOUT)) return damaged(settings);
+  const { soldOut } = settings;
 
   /* An unchecked box sends nothing, so the form cannot say "this one is back"
      on its own — the checked ones ARE the answer and everything else is
@@ -62,7 +79,7 @@ export async function save(request, env) {
      toggled: a toggle would need to know what the page was showing when it was
      drawn, and two people at two tills would fight over it. */
   const ids = form.getAll('soldout').map(String);
-  await writeSoldOut(env, ids, soldOut);
+  if (!await writeSoldOut(env, ids, soldOut, baseOf(form))) return menuMoved('Dishes', '/admin/dishes');
 
   return new Response(null, {
     status: 303,
@@ -116,7 +133,7 @@ const CSS = `
                  background:#1c1409;color:#f5e8cc;cursor:pointer}
 `;
 
-export function render({ nonce, groups, soldOut, unavailable = soldOut, saved }) {
+export function render({ nonce, groups, soldOut, unavailable = soldOut, base = 0, saved }) {
   const dishes = groups.reduce((all, g) => all.concat(g.dishes), []);
   const off = dishes.filter((d) => unavailable[d.id]);
   const stale = off.filter((d) => hoursOff(soldOut[d.id]) > 24);
@@ -157,6 +174,7 @@ ${stale.length ? `<div class="warn"><b>${stale.length} dish(es) have been off fo
   itself, and a dish left off is an order nobody can place.</div>` : ''}
 
 <form method="post" action="/admin/dishes">
+  <input type="hidden" name="menu" value="${base}">
   ${sections}
   <div class="save">
     <button class="save-btn" type="submit">Save</button>

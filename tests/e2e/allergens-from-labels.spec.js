@@ -30,18 +30,20 @@ test('the nut is named: walnut on the dishes and in the legend', async ({ page }
   await expect(legendItem(page, 'h')).toHaveText('h Tree nuts (walnuts)');
 });
 
-test('a generic nut beside the walnut is named too, and neither replaces the other', async ({ page }) => {
-  // The legend once named a letter by the first key that mapped to it, so a
-  // second key on the same letter could never be shown, whichever came first.
+test('two nuts on one menu are told apart, dish by dish: no letter stands for both', async ({ page }) => {
+  // "h" with two nuts behind it in the legend says which nuts there are, not which of them is
+  // in this dish. So they are numbered, and the walnut keeps its own (PRODUCT round 51, E).
   await page.route((url) => url.pathname === '/', async (route) => {
     const response = await route.fetch();
     const body = (await response.text())
-      .replace(/(data-item="koshary"[^>]*?) data-allergens="[^"]*"/, '$1 data-allergens="gluten nuts"');
+      .replace(/(data-item="koshary"[^>]*?) data-allergens="[^"]*"/, '$1 data-allergens="gluten almonds"');
     await route.fulfill({ response, body });
   });
   await page.goto('/?lang=de');
-  await expect(codes(page, 'koshary')).toHaveText('a,h');
-  await expect(legendItem(page, 'h')).toHaveText('h Schalenfrüchte (Walnüsse), Schalenfrüchte');
+  await expect(codes(page, 'koshary')).toHaveText('a,h1');
+  await expect(codes(page, 'sakalans')).toHaveText('a,g,h2,k');
+  await expect(legendItem(page, 'h1')).toHaveText('h1 Schalenfrüchte (Mandeln)');
+  await expect(legendItem(page, 'h2')).toHaveText('h2 Schalenfrüchte (Walnüsse)');
 });
 
 test('the cake maker\'s trace warning is in the legend, under the clean dish name, in each language', async ({ page }) => {

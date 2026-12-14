@@ -152,15 +152,16 @@ test('a sold-out topping is refused, and the other toppings are not', async () =
   assert.equal((await price({ 'kairo-bowl|basis=reis|topping=haehnchen': 1 }, off)).subtotal, 1650);
 });
 
+const OFF = '2026-12-14T10:00:00.000Z';
 test('a Menü is sold out when anything it is made of is', async () => {
-  await refused({ 'hawawshy-menue|menue-getraenk=wasser': 1 }, 'sold_out', { hawawshy: 'x' });
-  await refused({ 'hawawshy-menue|menue-getraenk=wasser': 1 }, 'sold_out', { pommes: 'x' });
-  await refused({ 'hawawshy-menue|menue-getraenk=fritz-kola': 1 }, 'sold_out', { 'fritz-kola': 'x' });
-  assert.equal((await price({ 'hawawshy-menue|menue-getraenk=wasser': 1 }, { 'fritz-kola': 'x' })).subtotal, 2300);
+  await refused({ 'hawawshy-menue|menue-getraenk=wasser': 1 }, 'sold_out', { hawawshy: OFF });
+  await refused({ 'hawawshy-menue|menue-getraenk=wasser': 1 }, 'sold_out', { pommes: OFF });
+  await refused({ 'hawawshy-menue|menue-getraenk=fritz-kola': 1 }, 'sold_out', { 'fritz-kola': OFF });
+  assert.equal((await price({ 'hawawshy-menue|menue-getraenk=wasser': 1 }, { 'fritz-kola': OFF })).subtotal, 2300);
 });
 
 test('a sold-out add-on is refused with the dish it was added to', async () => {
-  await refused({ 'hawawshy|beilagen=salata': 1 }, 'sold_out', { salata: 'x' });
+  await refused({ 'hawawshy|beilagen=salata': 1 }, 'sold_out', { salata: OFF });
 });
 
 test('line keys are read strictly', () => {

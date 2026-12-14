@@ -74,7 +74,8 @@
     var node = document.getElementById('kairoLive');
     var out = {
       hours: null, ordering: { open: true, resumesAt: null }, soldOut: {},
-      extension: null, deliveryShift: null, holiday: null
+      extension: null, deliveryShift: null, holiday: null,
+      menu: null, menuSent: false
     };
     if (!node) return out;
     try {
@@ -85,6 +86,8 @@
       out.extension = data.extension || null;
       out.deliveryShift = data.deliveryShift || null;
       out.holiday = data.holiday || null;
+      out.menu = data.menu || null;
+      out.menuSent = data.menuSent === true;
       if (data.ordering && data.ordering.open === false) {
         /* The WHOLE verdict. `reason` and `namedEnd` were dropped here, which
            made orderingNotice() unable to say either why we had stopped or
@@ -320,11 +323,14 @@
       pay: { cash: 'Bargeld', giro: 'EC-/Girocard', card: 'Kreditkarte' },
       // Kennzeichnungspflichtige Allergene nach LMIV (EU) Nr. 1169/2011.
       allergen: {
-        gluten: 'Weizen', eggs: 'Eier', soy: 'Soja', milk: 'Milch', sesame: 'Sesam',
-        nuts: 'Schalenfrüchte', walnuts: 'Schalenfrüchte (Walnüsse)',
-        // Only ever named as traces a supplier warns of, never declared on a dish here.
-        celery: 'Sellerie', crustaceans: 'Krebstiere', mustard: 'Senf', fish: 'Fisch',
-        sulphites: 'Sulfite', molluscs: 'Weichtiere', lupin: 'Lupinen', peanuts: 'Erdnüsse'
+        gluten: 'Weizen', rye: 'Roggen', barley: 'Gerste', oats: 'Hafer', spelt: 'Dinkel (Weizenart)', khorasan: 'Khorasan-Weizen',
+        crustaceans: 'Krebstiere', eggs: 'Eier', fish: 'Fisch', peanuts: 'Erdnüsse', soy: 'Soja', milk: 'Milch',
+        almonds: 'Schalenfrüchte (Mandeln)', hazelnuts: 'Schalenfrüchte (Haselnüsse)', walnuts: 'Schalenfrüchte (Walnüsse)',
+        cashews: 'Schalenfrüchte (Cashewnüsse)', pecans: 'Schalenfrüchte (Pekannüsse)', brazil_nuts: 'Schalenfrüchte (Paranüsse)',
+        pistachios: 'Schalenfrüchte (Pistazien)', macadamias: 'Schalenfrüchte (Macadamianüsse)',
+        celery: 'Sellerie', mustard: 'Senf', sesame: 'Sesam', sulphites: 'Sulfite', lupin: 'Lupinen', molluscs: 'Weichtiere',
+        // As general as a maker's warning can be; a dish itself names the cereal and the nut.
+        cereals: 'glutenhaltiges Getreide', nuts: 'Schalenfrüchte'
       },
       tracesByManufacturer: 'laut Hersteller kann es Spuren enthalten von:',
       allergenLabel: 'Allergene',
@@ -333,8 +339,18 @@
       allergenLegendTitle: 'Allergenkennzeichnung',
       allergenLegendNote: 'Die Buchstaben hinter einem Gericht nennen die enthaltenen kennzeichnungspflichtigen Allergene nach LMIV (EU) Nr. 1169/2011. Gerichte ohne Buchstaben und ohne * enthalten keine kennzeichnungspflichtigen Allergene. Ein * heißt: Die Angaben liegen uns noch nicht vor — bitte fragen Sie uns vor der Bestellung. Bei Gerichten mit Auswahl nennen die Buchstaben am Gericht die Möglichkeiten für Basis und Topping zusammen. Jede Option und jedes Extra zeigt seine eigenen Allergene; was Sie zusammen wählen, bestimmt Ihr Gericht. Bei Fragen sprechen Sie uns bitte an — auch zu Spuren, die sich in einer offenen Küche nie ganz ausschließen lassen.',
       // Zusatzstoffe, Wortlaut nach § 5 LMZDV; die Lebensmittel selbst enthalten keine.
-      additive: { colour: 'mit Farbstoff', antioxidant: 'mit Antioxidationsmittel', sweeteners: 'mit Süßungsmitteln', phenylalanine: 'enthält eine Phenylalaninquelle' },
-      additivesNote: 'Zusatzstoffe: Kennzeichnungspflichtige Zusatzstoffe stehen direkt am Gericht oder Getränk; alle anderen Speisen enthalten keine. Getränke werden in der verschlossenen Originalflasche abgegeben; maßgeblich ist das Etikett. Glutenhaltiges Getreide ist bei uns ausschließlich Weizen.',
+      additive: {
+        colour: 'mit Farbstoff', preservative: 'mit Konservierungsstoff', nitrite_salt: 'mit Nitritpökelsalz', nitrate: 'mit Nitrat',
+        nitrite_salt_and_nitrate: 'mit Nitritpökelsalz und Nitrat', antioxidant: 'mit Antioxidationsmittel',
+        flavour_enhancer: 'mit Geschmacksverstärker', blackened: 'geschwärzt', waxed: 'gewachst', phosphate: 'mit Phosphat',
+        sweeteners: 'mit Süßungsmitteln', phenylalanine: 'enthält eine Phenylalaninquelle',
+        laxative: 'kann bei übermäßigem Verzehr abführend wirken', quinine: 'chininhaltig'
+      },
+      selectionContains: 'Ihre Auswahl enthält:', selectionUnknown: 'Für einen Teil Ihrer Auswahl liegen uns die Angaben noch nicht vor. Bitte fragen Sie uns vor der Bestellung.',
+      menuChanged: 'Unsere Speisekarte hat sich geändert, seit Sie diese Seite geöffnet haben. Es wurde nichts bestellt und nichts abgebucht. Bitte laden Sie die Seite neu und wählen Sie noch einmal aus.',
+      basketOfOldMenu: 'Unsere Speisekarte hat sich geändert. Bitte stellen Sie Ihren Warenkorb noch einmal zusammen.',
+      additivesNote: 'Zusatzstoffe: Kennzeichnungspflichtige Zusatzstoffe stehen direkt am Gericht oder Getränk; alle anderen Speisen enthalten keine. Getränke werden in der verschlossenen Originalflasche abgegeben; maßgeblich ist das Etikett.',
+      onlyWheatNote: 'Glutenhaltiges Getreide ist bei uns ausschließlich Weizen.',
       // Wortlaut gesetzlich vorgegeben (LMIV Anhang III Nr. 4.1).
       caffeineNotice: 'Erhöhter Koffeingehalt. Für Kinder und schwangere oder stillende Frauen nicht empfohlen.',
       payOnSite: 'Zahlung bei {type}: {methods}.',
@@ -527,10 +543,13 @@
       or: 'or',
       pay: { cash: 'cash', giro: 'girocard', card: 'credit card' },
       allergen: {
-        gluten: 'wheat', eggs: 'eggs', soy: 'soy', milk: 'milk', sesame: 'sesame',
-        nuts: 'tree nuts', walnuts: 'Tree nuts (walnuts)',
-        celery: 'celery', crustaceans: 'crustaceans', mustard: 'mustard', fish: 'fish',
-        sulphites: 'sulphites', molluscs: 'molluscs', lupin: 'lupin', peanuts: 'peanuts'
+        gluten: 'wheat', rye: 'rye', barley: 'barley', oats: 'oats', spelt: 'spelt (a kind of wheat)', khorasan: 'khorasan wheat',
+        crustaceans: 'crustaceans', eggs: 'eggs', fish: 'fish', peanuts: 'peanuts', soy: 'soy', milk: 'milk',
+        almonds: 'Tree nuts (almonds)', hazelnuts: 'Tree nuts (hazelnuts)', walnuts: 'Tree nuts (walnuts)',
+        cashews: 'Tree nuts (cashews)', pecans: 'Tree nuts (pecans)', brazil_nuts: 'Tree nuts (Brazil nuts)',
+        pistachios: 'Tree nuts (pistachios)', macadamias: 'Tree nuts (macadamias)',
+        celery: 'celery', mustard: 'mustard', sesame: 'sesame', sulphites: 'sulphites', lupin: 'lupin', molluscs: 'molluscs',
+        cereals: 'cereals containing gluten', nuts: 'tree nuts'
       },
       tracesByManufacturer: 'the manufacturer says it may contain traces of:',
       allergenLabel: 'Allergens',
@@ -538,8 +557,18 @@
       allergenPending: 'Please ask us about allergens',
       allergenLegendTitle: 'Allergen information',
       allergenLegendNote: 'The letters after a dish name list the allergens requiring declaration under LMIV (EU) 1169/2011. Dishes with neither letters nor * contain none. A * means we do not have the information yet — please ask us before you order. For dishes with choices, the letters on the dish cover the base and topping alternatives. Each option and optional extra shows its own allergens; the components you select together determine your dish. Please ask us about anything else — including traces, which an open kitchen can never fully rule out.',
-      additive: { colour: 'with colouring', antioxidant: 'with antioxidant', sweeteners: 'with sweeteners', phenylalanine: 'contains a source of phenylalanine' },
-      additivesNote: 'Additives: any additive requiring declaration is shown on the dish or drink itself; every other dish contains none. Drinks are served in the sealed original bottle, and the bottle label is authoritative. The only gluten-containing cereal we use is wheat.',
+      additive: {
+        colour: 'with colouring', preservative: 'with preservative', nitrite_salt: 'with nitrite curing salt', nitrate: 'with nitrate',
+        nitrite_salt_and_nitrate: 'with nitrite curing salt and nitrate', antioxidant: 'with antioxidant',
+        flavour_enhancer: 'with flavour enhancer', blackened: 'blackened', waxed: 'waxed', phosphate: 'with phosphate',
+        sweeteners: 'with sweeteners', phenylalanine: 'contains a source of phenylalanine',
+        laxative: 'excessive consumption may have laxative effects', quinine: 'contains quinine'
+      },
+      selectionContains: 'Your selection contains:', selectionUnknown: 'We do not have the information for part of your selection yet. Please ask us before you order.',
+      menuChanged: 'Our menu has changed since you opened this page. Nothing was ordered and nothing was charged. Please reload the page and choose again.',
+      basketOfOldMenu: 'Our menu has changed. Please put your basket together again.',
+      additivesNote: 'Additives: any additive requiring declaration is shown on the dish or drink itself; every other dish contains none. Drinks are served in the sealed original bottle, and the bottle label is authoritative.',
+      onlyWheatNote: 'The only gluten-containing cereal we use is wheat.',
       caffeineNotice: 'High caffeine content. Not recommended for children or pregnant or breastfeeding women.',
       payOnSite: 'Payment on {type}: {methods}.',
       payOnline: 'Or pay online right away — with Apple Pay, Google Pay, card or PayPal.',
@@ -727,10 +756,13 @@
       or: 'أو',
       pay: { cash: 'كاش', giro: 'كارت EC/Giro', card: 'كارت ائتمان' },
       allergen: {
-        gluten: 'قمح', eggs: 'بيض', soy: 'صويا', milk: 'لبن', sesame: 'سمسم',
-        nuts: 'مكسرات قشرية', walnuts: 'مكسرات قشرية (عين جمل)',
-        celery: 'كرفس', crustaceans: 'قشريات', mustard: 'مستردة', fish: 'سمك',
-        sulphites: 'كبريتيت', molluscs: 'رخويات', lupin: 'ترمس', peanuts: 'فول سوداني'
+        gluten: 'قمح', rye: 'جاودار', barley: 'شعير', oats: 'شوفان', spelt: 'قمح سبيلت (حنطة)', khorasan: 'قمح خراسان',
+        crustaceans: 'قشريات', eggs: 'بيض', fish: 'سمك', peanuts: 'فول سوداني', soy: 'صويا', milk: 'لبن',
+        almonds: 'مكسرات قشرية (لوز)', hazelnuts: 'مكسرات قشرية (بندق)', walnuts: 'مكسرات قشرية (عين جمل)',
+        cashews: 'مكسرات قشرية (كاجو)', pecans: 'مكسرات قشرية (بيكان)', brazil_nuts: 'مكسرات قشرية (جوز برازيلي)',
+        pistachios: 'مكسرات قشرية (فستق)', macadamias: 'مكسرات قشرية (ماكاديميا)',
+        celery: 'كرفس', mustard: 'مستردة', sesame: 'سمسم', sulphites: 'كبريتيت', lupin: 'ترمس', molluscs: 'رخويات',
+        cereals: 'حبوب فيها جلوتين', nuts: 'مكسرات قشرية'
       },
       tracesByManufacturer: 'حسب الشركة المصنّعة ممكن يكون فيه آثار من:',
       allergenLabel: 'مسببات الحساسية',
@@ -738,8 +770,18 @@
       allergenPending: 'برجاء السؤال عن مسببات الحساسية',
       allergenLegendTitle: 'بيان مسببات الحساسية',
       allergenLegendNote: 'الحروف اللي جنب اسم الطبق بتوضّح مسببات الحساسية الواجب الإعلان عنها حسب لائحة LMIV (EU) 1169/2011. والأطباق اللي من غير حروف ومن غير * مفيهاش مسببات واجبة الإعلان. والنجمة * معناها إن البيانات لسه مش عندنا — اسألنا قبل ما تطلب. وفي الأطباق اللي فيها اختيارات، الحروف اللي جنب الطبق بتجمع اختيارات القاعدة واللي فوقه. وكل اختيار وكل إضافة مكتوب جنبه مسببات الحساسية بتاعته؛ واللي بتختاره كله مع بعض هو اللي بيحدد طبقك. ولو عندك أي سؤال كلّمنا — كمان بخصوص الآثار البسيطة اللي مطبخ مفتوح عمره ما يقدر يمنعها تماماً.',
-      additive: { colour: 'فيه مادة ملوّنة', antioxidant: 'فيه مضاد أكسدة', sweeteners: 'فيه مُحلّيات', phenylalanine: 'فيه مصدر للفينيل ألانين' },
-      additivesNote: 'المواد المضافة: أي مادة مضافة واجبة الإعلان مكتوبة جنب الطبق أو المشروب نفسه، وباقي الأكل مفيهوش. المشروبات بتتقدّم في إزازتها الأصلية المقفولة، والمرجع هو الملصق اللي على الإزازة. والحبوب اللي فيها جلوتين عندنا هي القمح بس.',
+      additive: {
+        colour: 'فيه مادة ملوّنة', preservative: 'فيه مادة حافظة', nitrite_salt: 'فيه ملح نيتريت', nitrate: 'فيه نترات',
+        nitrite_salt_and_nitrate: 'فيه ملح نيتريت ونترات', antioxidant: 'فيه مضاد أكسدة',
+        flavour_enhancer: 'فيه محسّن نكهة', blackened: 'مسوّد', waxed: 'مشمّع', phosphate: 'فيه فوسفات',
+        sweeteners: 'فيه مُحلّيات', phenylalanine: 'فيه مصدر للفينيل ألانين',
+        laxative: 'كترته ممكن تسبب إسهال', quinine: 'فيه كينين'
+      },
+      selectionContains: 'اختيارك فيه:', selectionUnknown: 'جزء من اختيارك لسه بياناته مش عندنا. من فضلك اسألنا قبل ما تطلب.',
+      menuChanged: 'المنيو اتغيّر من ساعة ما فتحت الصفحة. مفيش طلب اتعمل ومفيش فلوس اتخصمت. من فضلك حمّل الصفحة من جديد واختار تاني.',
+      basketOfOldMenu: 'المنيو اتغيّر. من فضلك اختار طلبك من جديد.',
+      additivesNote: 'المواد المضافة: أي مادة مضافة واجبة الإعلان مكتوبة جنب الطبق أو المشروب نفسه، وباقي الأكل مفيهوش. المشروبات بتتقدّم في إزازتها الأصلية المقفولة، والمرجع هو الملصق اللي على الإزازة.',
+      onlyWheatNote: 'والحبوب اللي فيها جلوتين عندنا هي القمح بس.',
       caffeineNotice: 'نسبة كافيين عالية. غير مناسب للأطفال ولا للحوامل أو المرضعات.',
       payOnSite: 'الدفع عند ال{type}: {methods}.',
       payOnline: 'أو ادفع أونلاين على طول — بـ Apple Pay أو Google Pay أو الكارت أو PayPal.',
@@ -1402,6 +1444,39 @@
     });
   }
 
+  /* What a dish really costs, for search engines: one price where there is one, and where the
+     guest chooses, every make-up at exactly what it comes to, named as printed. Never a "from"
+     figure for the dish as a whole, and never the base alone while something is added to it.
+     More make-ups than anybody would read are not listed at all: nothing is better than a part,
+     and working them out would hold up the page. */
+  var MOST_OFFERS = 60;
+  function offersOf(node, price) {
+    var own = price ? Math.round(parseFloat(price) * 100) : 0;
+    var groups = [].map.call(node.querySelectorAll('.mchoices[data-group]'), function (g) {
+      return [].map.call(g.querySelectorAll('.mchoice[data-option]'), function (o) {
+        var label = o.querySelector('.mchoice-name');
+        var cents = Math.round(parseFloat(o.getAttribute('data-price')) * 100);
+        return { name: label ? label.textContent.trim() : o.getAttribute('data-option'), cents: cents > 0 ? cents : 0 };
+      });
+    });
+    var offer = function (cents, name) {
+      var one = { '@type': 'Offer', price: (cents / 100).toFixed(2), priceCurrency: 'EUR' };
+      if (name) one.name = name;
+      return one;
+    };
+    var same = groups.every(function (g) { return g.every(function (o) { return !o.cents; }); });
+    if (same) return own > 0 ? offer(own) : null;
+    if (groups.reduce(function (n, g) { return n * g.length; }, 1) > MOST_OFFERS) return null;
+    var combos = [{ names: [], cents: own }];
+    groups.forEach(function (g) {
+      combos = [].concat.apply([], g.map(function (o) {
+        return combos.map(function (c) { return { names: c.names.concat(o.name), cents: c.cents + o.cents }; });
+      }));
+    });
+    combos = combos.filter(function (c) { return c.cents > 0; });
+    return combos.length ? combos.map(function (c) { return offer(c.cents, c.names.join(', ')); }) : null;
+  }
+
   function buildMenuSchema() {
     var heads = document.querySelectorAll('.menu-section .cat-head');
     if (!heads.length) return null;
@@ -1419,33 +1494,8 @@
             var dish = { '@type': 'MenuItem', name: title.textContent.trim() };
             var desc = node.querySelector('.mdesc');
             if (desc) dish.description = desc.textContent.trim();
-            if (price) {
-              dish.offers = { '@type': 'Offer', price: price, priceCurrency: 'EUR' };
-            } else {
-              /* The KAIRO Bowl has no price of its own: one pick per group,
-                 added up — a base, plus a topping. Every make-up the guest can
-                 order is one offer at exactly what it costs, named as printed.
-                 Never a "from" figure invented for the dish as a whole. */
-              var combos = [{ names: [], cents: 0 }];
-              [].forEach.call(node.querySelectorAll('.mchoices[data-group]'), function (g) {
-                var next = [];
-                [].forEach.call(g.querySelectorAll('.mchoice[data-price]'), function (o) {
-                  var label = o.querySelector('.mchoice-name');
-                  var cents = Math.round(parseFloat(o.getAttribute('data-price')) * 100);
-                  combos.forEach(function (c) {
-                    next.push({ names: c.names.concat(label ? label.textContent.trim() : o.getAttribute('data-option')),
-                                cents: c.cents + cents });
-                  });
-                });
-                if (next.length) combos = next;
-              });
-              var offers = combos.filter(function (c) { return c.names.length && c.cents > 0; })
-                .map(function (c) {
-                  return { '@type': 'Offer', name: c.names.join(', '),
-                           price: (c.cents / 100).toFixed(2), priceCurrency: 'EUR' };
-                });
-              if (offers.length) dish.offers = offers;
-            }
+            var offers = offersOf(node, price);
+            if (offers) dish.offers = offers;
             var tag = node.querySelector('.tag');
             if (tag) dish.suitableForDiet = /vegan/i.test(tag.textContent)
               ? 'https://schema.org/VeganDiet'
@@ -1591,7 +1641,7 @@
     var item = p && items[p.dish];
     if (!item) return null;
     var unit = item.price || 0;
-    var own = [], extras = [], parts = [p.dish].concat(item.contains);
+    var own = [], extras = [], parts = withParts(p.dish);
     var used = {};
     var i, j, chosen;
 
@@ -1619,7 +1669,7 @@
           if (addon.refs.indexOf(ref) < 0 || !items[ref] || chosen.indexOf(ref) !== j || ref === p.dish) return false;
           if (!included) unit += items[ref].price;
           (included ? own : extras).push(itemName(ref));
-          parts.push(ref);
+          parts = parts.concat(withParts(ref));
         }
       }
       return true;
@@ -1699,6 +1749,7 @@
   }
 
   var offMenuDropped = false;
+  var oldMenuDropped = false;
 
   function loadCart() {
     LEGACY_STORAGE_KEYS.forEach(function (key) {
@@ -1717,6 +1768,15 @@
       var age = Date.now() - raw.savedAt;
       if (!(raw.savedAt > 0) || age < 0 || age > lifetime) { clearStoredCart(); return; }
 
+      /* Chosen from another menu: the prices may differ, and so may what is in a
+         dish under the same name. It is chosen again, and the guest is told. A
+         basket from before baskets named a menu is of the menu pages had then. */
+      if (raw.menu ? raw.menu !== LIVE.menu : LIVE.menuSent) {
+        oldMenuDropped = true;
+        clearStoredCart();
+        return;
+      }
+
       Object.keys(raw.items).forEach(function (key) {
         var qty = parseInt(raw.items[key], 10);
         if (!(qty > 0)) return;
@@ -1734,7 +1794,7 @@
     if (!cartLifetimeMs() || !count()) { clearStoredCart(); return; }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        savedAt: Date.now(), items: cart
+        savedAt: Date.now(), items: cart, menu: LIVE.menu
       }));
     } catch (e) { /* private mode */ }
   }
@@ -1874,6 +1934,23 @@
     host.hidden = false;
   }
 
+  /* A basket of another menu is gone, so there is no basket to say it in: it is
+     said above the menu, where it has to be filled again. */
+  function tellOldMenu() {
+    if (!oldMenuDropped) return;
+    var section = document.querySelector('#speisekarte .menu-section');
+    if (!section) return;
+    var note = document.getElementById('menuChangedNote');
+    if (!note) {
+      note = document.createElement('p');
+      note.id = 'menuChangedNote';
+      note.className = 'cart-soldout-note';
+      note.setAttribute('role', 'status');
+      section.insertBefore(note, section.firstChild);
+    }
+    note.textContent = t().basketOfOldMenu;
+  }
+
   function dropSoldOut() {
     var dropped = [];
     Object.keys(cart).forEach(function (key) {
@@ -1977,43 +2054,50 @@
     });
   }
 
+  function rowOf(id) {
+    return document.querySelector('.mitem[data-item="' + id + '"]');
+  }
+
+  /* A dish and everything it is made of, all the way down: a plate made of a Menü made of a
+     sandwich is also that sandwich. Read from the page, not from the basket's item list: the
+     letters are drawn at boot before the basket is built, and on a page whose basket is
+     switched off it is never built at all. A part that is not there stays in the list, so that
+     whoever reads it finds out that something is not known. */
+  function withParts(id) {
+    var all = [id];
+    for (var i = 0; i < all.length; i++) {
+      var el = rowOf(all[i]);
+      if (el) words(el, 'data-contains').forEach(function (part) { if (all.indexOf(part) < 0) all.push(part); });
+    }
+    return all;
+  }
+
   /* A Menü declares no allergens of its own: it is its sandwich and its
      fries, and those rows already say what is in them. Retyping the list
-     onto the Menü is how the two would one day disagree. Anything still
-     pending in a part leaves the Menü pending too.
+     onto the Menü is how the two would one day disagree. A dish that names
+     both is both. Anything still pending in a part leaves the whole pending,
+     because a dish left without letters reads as "no declarable allergens" —
+     the one wrong answer here.
 
-     Read straight from the page, not from the basket's item list: the letters
-     are drawn at boot before the basket is built, and on a page whose basket
-     is switched off it is never built at all. A Menü left without letters
-     reads as "no declarable allergens" — the one wrong answer here.
-
-     An initial composition from the served declarations: once written, a
-     Menü's value is reused, not recomputed. Nothing changes a part's
-     allergens in the page today; if that ever happens, derived values must be
-     told apart from declared ones and worked out again. */
+     Worked out of what was served before anything is written, so no dish is
+     told from another one's half-finished answer. */
   function composeAllergens() {
-    var rows = {};
-    [].forEach.call(document.querySelectorAll('.mitem[data-item]'), function (el) {
-      rows[el.getAttribute('data-item')] = el;
-    });
-    Object.keys(rows).forEach(function (id) {
-      var el = rows[id];
-      var parts = words(el, 'data-contains');
-      if (!parts.length || el.hasAttribute('data-allergens')) return;
+    var told = [].map.call(document.querySelectorAll('.mitem[data-contains]'), function (el) {
       var found = [];
       var pending = false;
-      parts.forEach(function (part) {
-        // A part that is missing, or declares nothing at all, is not known —
-        // and neither is the Menü. Only an explicit empty declaration is none.
-        var raw = rows[part] ? rows[part].getAttribute('data-allergens') : null;
-        var declared = raw == null ? 'pending' : raw.trim();
-        if (declared === 'pending') pending = true;
-        else words(rows[part], 'data-allergens').forEach(function (a) {
-          if (found.indexOf(a) < 0) found.push(a);
-        });
+      withParts(el.getAttribute('data-item')).forEach(function (part, i) {
+        var row = rowOf(part);
+        if (i === 0 && !row.hasAttribute('data-allergens')) return;   // it is its parts
+        // A part that says nothing itself is its own parts, and those are in the list too.
+        if (row && !row.hasAttribute('data-allergens') && words(row, 'data-contains').length) return;
+        // Missing, or declaring nothing at all, is not known. Only an explicit empty one is none.
+        var raw = row ? row.getAttribute('data-allergens') : null;
+        if (raw == null || raw.trim() === 'pending') { pending = true; return; }
+        words(row, 'data-allergens').forEach(function (a) { if (found.indexOf(a) < 0) found.push(a); });
       });
-      el.setAttribute('data-allergens', pending ? 'pending' : found.join(' '));
+      return [el, pending ? 'pending' : found.join(' ')];
     });
+    told.forEach(function (one) { one[0].setAttribute('data-allergens', one[1]); });
   }
 
   /* --- allergens ----------------------------------------------------------
@@ -2042,9 +2126,27 @@
      to be available BEFORE the order, and something a guest must first
      discover, then open, is an argument waiting to happen. Small type on the
      page satisfies the law; a popup invites a lawyer. */
-  // Within one letter, the more specific allergen is named first.
-  var ALLERGEN_CODE = { gluten: 'a', eggs: 'c', soy: 'f', milk: 'g', walnuts: 'h', nuts: 'h', sesame: 'k' };
-  var CODE_ORDER = ['a', 'c', 'f', 'g', 'h', 'k'];
+  var ALLERGENS_OF = {
+    a: ['gluten', 'rye', 'barley', 'oats', 'spelt', 'khorasan'],
+    b: ['crustaceans'], c: ['eggs'], d: ['fish'], e: ['peanuts'], f: ['soy'], g: ['milk'],
+    h: ['almonds', 'hazelnuts', 'walnuts', 'cashews', 'pecans', 'brazil_nuts', 'pistachios', 'macadamias', 'nuts'],
+    i: ['celery'], j: ['mustard'], k: ['sesame'], l: ['sulphites'], m: ['lupin'], n: ['molluscs']
+  };
+  /* Two cereals or two nuts on one menu cannot share a letter: "h" with almonds
+     and walnuts beside it in the legend says which nuts there are, not which of
+     them is in this dish. So they are numbered, h1 and h2, and only then. */
+  var ALLERGEN_CODE = {};
+  function assignLetters() {
+    var here = {};
+    [].forEach.call(document.querySelectorAll('[data-allergens]'), function (el) {
+      words(el, 'data-allergens').forEach(function (key) { here[key] = true; });
+    });
+    ALLERGEN_CODE = {};
+    Object.keys(ALLERGENS_OF).forEach(function (letter) {
+      var kinds = ALLERGENS_OF[letter].filter(function (key) { return here[key]; });
+      kinds.forEach(function (key, i) { ALLERGEN_CODE[key] = letter + (kinds.length > 1 ? i + 1 : ''); });
+    });
+  }
 
   function renderAllergens() {
     var L = t();
@@ -2053,17 +2155,12 @@
     var anyCaffeine = false;
 
     composeAllergens();
+    assignLetters();
 
     function paint(mark, declared) {
       var info = allergenInfo(declared, L);
       if (info.text === '*') anyPending = true;
-      /* Which allergen each letter stood for, as declared. One letter can
-         carry more than one: h is any tree nut, and the walnut is named. */
-      info.keys.forEach(function (key) {
-        var code = ALLERGEN_CODE[key];
-        if (!code) return;
-        (used[code] = used[code] || {})[key] = true;
-      });
+      info.keys.forEach(function (key) { used[key] = true; });
       mark.textContent = info.text;
       if (info.label) {
         mark.setAttribute('aria-label', info.label);
@@ -2092,6 +2189,7 @@
       if (el.getAttribute('data-caffeine')) anyCaffeine = true;
       renderCaffeine(el, L);
       renderAdditives(el, L);
+      renderPartNotices(el, L);
     });
 
     /* A dish with choices carries the letters of its base and topping
@@ -2110,6 +2208,8 @@
         name.parentNode.insertBefore(mark, name.nextSibling);
       }
       paint(mark, li.getAttribute('data-allergens'));
+      if (li.getAttribute('data-caffeine')) anyCaffeine = true;
+      noticeUnder(li, 'mchoice-notice', noticesOf(li, '', L));
     });
 
     renderLegend(L, used, anyPending, anyCaffeine);
@@ -2146,7 +2246,12 @@
       var anchor = el.querySelector('.mtags') || el.querySelector('.mdesc') || el.querySelector('.mname');
       if (anchor && anchor.parentNode) anchor.parentNode.appendChild(host);
     }
-    if (host) host.textContent = L.caffeineNotice;
+    if (host) host.textContent = caffeineText(el, L);
+  }
+  // With the amount behind it in brackets, as the law has it, where it is known.
+  function caffeineText(el, L) {
+    var mg = el.getAttribute('data-caffeine-mg');
+    return L.caffeineNotice + (mg ? ' (' + mg + ' mg/100 ml)' : '');
   }
 
   /* Additives are declared the same way and on the same page as the allergens
@@ -2161,7 +2266,87 @@
       var anchor = el.querySelector('.mtags') || el.querySelector('.mdesc') || el.querySelector('.mname');
       if (anchor && anchor.parentNode) anchor.parentNode.appendChild(host);
     }
-    host.textContent = declared.split(/\s+/).map(function (key) { return L.additive[key] || key; }).join(', ') + '.';
+    host.textContent = additivesText(declared, L);
+  }
+  function additivesText(declared, L) {
+    return declared.split(/\s+/).map(function (key) { return L.additive[key] || key; }).join(', ') + '.';
+  }
+
+  /* Everything that has to be said of one thing besides its allergens: its additives, its
+     caffeine, what its maker warns of. `name` says what it is about, where that is not plain. */
+  function noticesOf(el, name, L) {
+    var out = [];
+    var say = function (text) { out.push((name ? name + ': ' : '') + text); };
+    if (words(el, 'data-additives').length) say(additivesText(el.getAttribute('data-additives').trim(), L));
+    if (el.getAttribute('data-caffeine')) say(caffeineText(el, L));
+    if (words(el, 'data-traces').length) say(tracesText(el, L));
+    return out;
+  }
+  function tracesText(el, L) {
+    return L.tracesByManufacturer + ' ' +
+      words(el, 'data-traces').map(function (key) { return L.allergen[key] || key; }).join(', ') + '.';
+  }
+  function noticeUnder(host, cls, texts) {
+    var p = host.querySelector('.' + cls);
+    if (!p && !texts.length) return;
+    if (!p) {
+      p = document.createElement('p');
+      p.className = cls;
+      host.appendChild(p);
+    }
+    p.textContent = texts.join(' ');
+  }
+  // A dish made of others is told with their notices, each under the name of what it belongs to.
+  function renderPartNotices(el, L) {
+    var texts = [];
+    withParts(el.getAttribute('data-item')).slice(1).forEach(function (part) {
+      var row = rowOf(part);
+      if (row) texts = texts.concat(noticesOf(row, rowName(row), L));
+    });
+    var name = el.querySelector('.mname');
+    if (name) noticeUnder(name.parentNode, 'mparts-notice', texts);
+  }
+  // The name from the translation attributes: painted text carries the allergen letters by now.
+  function rowName(el) {
+    var name = el.querySelector('.mname') || el.querySelector('.mchoice-name');
+    return name ? name.getAttribute('data-' + lang()) || name.getAttribute('data-de') || '' : '';
+  }
+
+  /* What is in THIS bowl, with this drink and these sides: the dish without its
+     alternatives, then each thing that was picked. Told before it goes in the
+     basket and again in it. `parts` are ids as lineOf() lists them. Where the
+     dish itself says only what all its choices come to, that is what is told:
+     more than there is, never less. What is known is told beside what is not. */
+  function selectionHtml(parts) {
+    var L = t();
+    var found = {}, unknown = false, notices = [];
+    var take = function (declared) {
+      var info = allergenInfo(declared, L);
+      if (info.text === '*') unknown = true;
+      info.keys.forEach(function (key) { found[key] = true; });
+    };
+    parts.filter(function (ref, i) { return parts.indexOf(ref) === i; }).forEach(function (ref) {
+      var colon = ref.indexOf(':');
+      var el = colon > 0 ? (optionOf(ref.slice(0, colon), ref.slice(colon + 1)) || {}).el : items[ref] && items[ref].el;
+      if (!el) { unknown = true; return; }
+      take(el.hasAttribute('data-own-allergens') ? el.getAttribute('data-own-allergens') : el.getAttribute('data-allergens'));
+      noticesOf(el, rowName(el), L).forEach(function (text) { if (notices.indexOf(text) < 0) notices.push(text); });
+    });
+    var names = Object.keys(ALLERGEN_CODE).filter(function (key) { return found[key]; })
+      .map(function (key) { return L.allergen[key] || key; });
+    return '<span class="selection-allergens">' + escapeHtml(
+      (names.length ? L.selectionContains + ' ' + names.join(', ') + '.' : unknown ? '' : L.allergenNone + '.') +
+      (unknown ? ' ' + L.selectionUnknown : '')).trim() + '</span>' +
+      notices.map(function (text) { return '<span class="selection-notice">' + escapeHtml(text) + '</span>'; }).join('');
+  }
+
+  // Said only while it is so: no other cereal in any dish, and none a maker warns of.
+  function onlyWheat() {
+    return ![].some.call(document.querySelectorAll('[data-allergens], [data-traces]'), function (el) {
+      return words(el, 'data-allergens').concat(words(el, 'data-traces')).some(function (key) {
+        return key === 'cereals' || (key !== 'gluten' && ALLERGENS_OF.a.indexOf(key) >= 0);
+      });
+    });
   }
 
   function renderLegend(L, used, anyPending, anyCaffeine) {
@@ -2175,15 +2360,10 @@
       section.appendChild(host);
     }
 
-    /* Each letter is named by the allergens actually declared under it, never
-       by the first key that happens to map to it: a menu with a walnut dish
-       reads "h Schalenfrüchte (Walnüsse)", and one that also had a dish with
-       an unnamed nut would say both rather than one passing for the other. */
-    var parts = CODE_ORDER.filter(function (c) { return used[c]; }).map(function (code) {
-      var words = Object.keys(ALLERGEN_CODE).filter(function (key) {
-        return ALLERGEN_CODE[key] === code && used[code][key];
-      }).map(function (key) { return escapeHtml(L.allergen[key] || key); });
-      return '<span class="legend-item"><b>' + code + '</b> ' + words.join(', ') + '</span>';
+    /* Every letter that stands on this menu, with the one allergen it stands for. */
+    var parts = Object.keys(ALLERGEN_CODE).filter(function (key) { return used[key]; }).map(function (key) {
+      return '<span class="legend-item"><b>' + ALLERGEN_CODE[key] + '</b> ' +
+        escapeHtml(L.allergen[key] || key) + '</span>';
     });
     if (anyPending) {
       parts.push('<span class="legend-item"><b>*</b> ' + escapeHtml(L.allergenPending) + '</span>');
@@ -2194,7 +2374,7 @@
       '<div class="legend-items">' + parts.join('') + '</div>' +
       tracesHtml(L) +
       '<p class="legend-note">' + escapeHtml(L.allergenLegendNote) + '</p>' +
-      '<p class="legend-additives">' + escapeHtml(L.additivesNote) + '</p>';
+      '<p class="legend-additives">' + escapeHtml(L.additivesNote + (onlyWheat() ? ' ' + L.onlyWheatNote : '')) + '</p>';
   }
 
   /* What a bought-in product's maker warns it may contain, on the product's
@@ -2203,15 +2383,19 @@
      description. The name comes from the dish's translation attributes:
      its painted text carries the allergen letters by now. */
   function tracesHtml(L) {
-    var lang = (window.KairoLang && window.KairoLang.current) || 'de';
-    return [].map.call(document.querySelectorAll('.mitem[data-traces]'), function (el) {
-      var name = el.querySelector('.mname');
-      var title = name && (name.getAttribute('data-' + lang) || name.getAttribute('data-de'));
-      var keys = el.getAttribute('data-traces').trim().split(/\s+/).filter(Boolean);
-      if (!title || !keys.length) return '';
-      var words = keys.map(function (key) { return L.allergen[key] || key; }).join(', ');
-      return '<p class="legend-traces">' + escapeHtml(title) + ' — ' +
-        escapeHtml(L.tracesByManufacturer + ' ' + words) + '.</p>';
+    var line = function (title, el) {
+      return '<p class="legend-traces">' + escapeHtml(title) + ' — ' + escapeHtml(tracesText(el, L)) + '</p>';
+    };
+    return [].map.call(document.querySelectorAll('.mitem[data-item]'), function (el) {
+      var title = rowName(el);
+      if (!title) return '';
+      return withParts(el.getAttribute('data-item')).map(function (part, i) {
+        var row = rowOf(part);
+        if (!row || !words(row, 'data-traces').length) return '';
+        return line(i ? title + ' (' + rowName(row) + ')' : title, row);
+      }).concat([].map.call(el.querySelectorAll('.mchoice'), function (li) {
+        return words(li, 'data-traces').length ? line(title + ' (' + rowName(li) + ')', li) : '';
+      })).join('');
     }).join('');
   }
 
@@ -2411,6 +2595,7 @@
     });
 
     html += '</div><div class="chooser-foot">' +
+      '<p class="chooser-contains" id="chooserContains" aria-live="polite"></p>' +
       '<p class="chooser-hint" id="chooserHint" role="alert" hidden></p>' +
       '<div class="chooser-actions">' +
         '<span class="qty has-qty chooser-qty">' +
@@ -2428,8 +2613,10 @@
     if (!chooser.id) return;
     var item = items[chooser.id];
     var total = item.price || 0;
+    var parts = withParts(chooser.id);
     chooserSections(chooser.id).forEach(function (s) {
       var chosen = chosenIn(s.id);
+      chosen.forEach(function (o) { parts = parts.concat(s.kind === 'own' ? [chooser.id + ':' + o] : withParts(o)); });
       s.options.forEach(function (o) { if (chosen.indexOf(o.id) >= 0) total += o.price; });
       if (s.kind !== 'extra') return;
       // "bis zu 3" is printed on the group, so the fourth box is visibly why.
@@ -2437,6 +2624,8 @@
         input.disabled = !input.checked && chosen.length >= s.max;
       });
     });
+    var contains = chooser.wrap.querySelector('#chooserContains');
+    if (contains) contains.innerHTML = selectionHtml(parts);
     var hint = chooser.wrap.querySelector('#chooserHint');
     if (hint) hint.hidden = true;
     var count = chooser.wrap.querySelector('#chooserQty');
@@ -3110,6 +3299,7 @@
         '<span class="cart-line-name">' + escapeHtml(line.title) +
           (line.own.length ? '<span class="cart-line-opts">' + escapeHtml(line.own.join(' · ')) + '</span>' : '') +
           (line.extras.length ? '<span class="cart-line-opts">+ ' + escapeHtml(line.extras.join(' · ')) + '</span>' : '') +
+          selectionHtml(line.parts) +
         '</span>' +
         '<span class="qty has-qty cart-line-qty">' +
           '<button type="button" class="qty-btn" data-act="dec" data-id="' + id + '" aria-label="−">−</button>' +
@@ -3689,7 +3879,7 @@
   function loadPay(done) {
     if (window.KairoPay) { done(true); return; }
     var script = document.createElement('script');
-    script.src = 'pay.js?v=po21-1';
+    script.src = 'pay.js?v=menu-1';
     script.onload = function () { done(!!window.KairoPay); };
     script.onerror = function () { done(false); };
     document.head.appendChild(script);
@@ -3709,7 +3899,9 @@
       postcode: pending.data.plz,
       town: pending.data.town || null,
       time: pending.data.time,
-      when: pending.data.when || null
+      when: pending.data.when || null,
+      // The menu it was chosen from (worker/pricing.js refuses any other).
+      menu: LIVE.menu
     };
     /* And what it costs, line by line, in cents, exactly as shown. The server
        starts the payment only for this total (G5), so these figures ARE what is
@@ -3763,6 +3955,7 @@
           // the rest at the pay step, and remembered with the payment.
           when: pending.order.when,
           time: pending.order.time,
+          menu: pending.order.menu,
           lang: lang(),
           // The total the guest was just shown, in cents. Not a price: the server
           // prices the order itself and refuses to start a payment for any other
@@ -3823,6 +4016,7 @@
       checkoutRefused(info.code, null);
       return;
     }
+    if (info.code === 'menu_changed') { paymentReload(L.menuChanged); return; }
     if (info.code === 'total_changed' || info.code === 'reload_required' ||
         info.code === 'postcode_not_listed') {
       paymentReload(info.code === 'total_changed' ? L.payTotalChanged : L.payReloadText);
@@ -4105,6 +4299,7 @@
       : (payment && pending && pending.order);
     return {
       items: paidFor ? paidFor.items : cloneCart(),
+      menu: paidFor ? paidFor.menu || null : LIVE.menu,
       type: paidFor ? paidFor.type : data.type,
       business: paidFor ? !!paidFor.business : !!data.business,
       postcode: paidFor ? paidFor.postcode : data.plz,
@@ -4216,7 +4411,7 @@
      holds the two equal. */
   var DEFINITIVE_REFUSALS = [
     'ordering_closed_now', 'outside_hours', 'ordering_unavailable', 'invalid_when',
-    'invalid_checkout', 'throttled',
+    'invalid_checkout', 'throttled', 'menu_changed',
     'bad_request', 'empty_cart', 'invalid_choice', 'invalid_request', 'invalid_type',
     'pickup_only', 'postcode_not_listed', 'prices_unavailable', 'sold_out', 'too_large', 'too_many_items',
     'unknown_item', 'zero_total'
@@ -4412,7 +4607,9 @@
       '<div class="cart-sent is-request" data-checkout-state="refused" data-code="' + escapeHtml(code) + '">' +
         '<div class="cart-sent-mark" aria-hidden="true">!</div>' +
         '<h3>' + escapeHtml(closed ? L.coClosedTitle : L.coNotPlacedTitle) + '</h3>' +
-        '<p>' + escapeHtml(closed ? L.coClosedText : L.coNotPlacedText) + '</p>' +
+        '<p>' + escapeHtml(closed ? L.coClosedText : code === 'menu_changed' ? L.menuChanged : L.coNotPlacedText) + '</p>' +
+        (code === 'menu_changed' ? '<button type="button" class="cart-send" data-payact="reload">' +
+          escapeHtml(L.payReload) + '</button>' : '') +
         (code === 'throttled' || code === 'storage_unavailable' ? '<p data-checkout-call>' +
           escapeHtml(code === 'throttled' ? L.coThrottledText : L.coNoStorageText) +
           ' <a href="tel:+' + escapeHtml(CFG.whatsapp.number) + '">+' + escapeHtml(CFG.whatsapp.number) + '</a></p>' : '') +
@@ -4821,11 +5018,11 @@
         }, function () { payact.disabled = false; });
         return;
       }
+      // Also where nothing was to be paid online: the menu moved under an order on arrival.
+      if (pact === 'reload') { window.location.reload(); return; }
       if (payact) {
         if (!pending) return;
-        if (payact.getAttribute('data-payact') === 'reload') {
-          window.location.reload();
-        } else if (payact.getAttribute('data-payact') === 'retry') {
+        if (payact.getAttribute('data-payact') === 'retry') {
           beforeNewOrder(function () { if (pending) showPaymentStep(); });
         } else {
           /* Paying on arrival is the same dinner by another road: never while a
@@ -5400,6 +5597,18 @@
     // never reach for the checkout: it is not the page the relaxed CSP names.
     var hasMenu = !!document.querySelector('.mitem[data-item]');
 
+    /* The page guests order from, even while its menu cannot be told: money already taken and an
+       order already sent are asked about all the same. There is nothing to put in a basket then,
+       and the basket from before stays stored, unread, until there is a menu again. */
+    var orderingPage = hasMenu || !!document.querySelector('#speisekarte .menu-section');
+    if (CFG.order.cartEnabled && orderingPage && !hasMenu) {
+      buildPanel();
+      wireEvents();
+      renderOrdering();
+      recoverPayment();
+      resumeCheckout();
+    }
+
     if (CFG.order.cartEnabled && hasMenu) {
       collectItems();
       loadCart();
@@ -5414,6 +5623,7 @@
         if (offMenuDropped) saveCart();
         notifySoldOut(gone);
       }
+      tellOldMenu();
       // A payment that was taken but never handed over must not be lost
       // because the guest refreshed at the wrong moment.
       recoverPayment();
@@ -5428,7 +5638,8 @@
       if (CFG.order.cartEnabled && hasMenu) {
         paint();
         paintChooser();
-      }
+        tellOldMenu();
+      } else if (CFG.order.cartEnabled && orderingPage) paint();
     });
 
     // Keep "open now" honest on a tab left open across closing time — and the

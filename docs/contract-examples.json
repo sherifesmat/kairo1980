@@ -1277,5 +1277,3266 @@
     "unmatched": 0
    }
   }
+ },
+ {
+  "name": "menu look",
+  "path": "/api/commands/menu/look",
+  "request": {
+   "version": 1,
+   "commandId": null
+  },
+  "status": 200,
+  "answer": {
+   "version": 1,
+   "outcome": "look",
+   "look": {
+    "can": {
+     "menu": true
+    },
+    "state": "0000000000000000000000000000000000000000000000000000000000000009",
+    "corrupt": false,
+    "source": "site",
+    "document": {
+     "version": 1,
+     "currency": "EUR",
+     "languages": [
+      "de",
+      "en",
+      "ar"
+     ],
+     "categories": [
+      {
+       "id": "speisen",
+       "name": {
+        "de": "Speisen",
+        "en": "Dishes",
+        "ar": "أطباق"
+       },
+       "dishes": [
+        {
+         "id": "linsensuppe",
+         "name": {
+          "de": "Linsensuppe",
+          "en": "Lentil soup",
+          "ar": "شوربة عدس"
+         },
+         "text": {
+          "de": "Mit Brot & Zitrone \"hausgemacht\"",
+          "en": "With <bread>",
+          "ar": null
+         },
+         "price": 600,
+         "diet": "vegan",
+         "allergens": [
+          "wheat"
+         ],
+         "additives": [],
+         "traces": [],
+         "caffeine": null,
+         "choices": [],
+         "extras": [
+          "dazu"
+         ],
+         "includes": [],
+         "contains": [],
+         "offWith": []
+        },
+        {
+         "id": "bowl",
+         "name": {
+          "de": "Bowl",
+          "en": null,
+          "ar": null
+         },
+         "text": null,
+         "price": null,
+         "diet": null,
+         "allergens": [
+          "milk",
+          "sesame",
+          "wheat"
+         ],
+         "additives": [],
+         "traces": [],
+         "caffeine": null,
+         "choices": [
+          {
+           "id": "basis",
+           "name": {
+            "de": "Basis",
+            "en": "Base",
+            "ar": "الأساس"
+           },
+           "adds": false,
+           "options": [
+            {
+             "id": "reis",
+             "name": {
+              "de": "Reis",
+              "en": null,
+              "ar": null
+             },
+             "text": null,
+             "price": 900,
+             "allergens": [],
+             "additives": [],
+             "traces": [],
+             "caffeine": null,
+             "offWith": []
+            },
+            {
+             "id": "nudeln",
+             "name": {
+              "de": "Nudeln",
+              "en": null,
+              "ar": null
+             },
+             "text": null,
+             "price": 900,
+             "allergens": [
+              "wheat"
+             ],
+             "additives": [],
+             "traces": [],
+             "caffeine": null,
+             "offWith": []
+            }
+           ]
+          },
+          {
+           "id": "topping",
+           "name": {
+            "de": "Topping",
+            "en": null,
+            "ar": null
+           },
+           "adds": true,
+           "options": [
+            {
+             "id": "gemuese",
+             "name": {
+              "de": "Gemüse",
+              "en": null,
+              "ar": null
+             },
+             "text": null,
+             "price": null,
+             "allergens": [],
+             "additives": [],
+             "traces": [],
+             "caffeine": null,
+             "offWith": []
+            },
+            {
+             "id": "leber",
+             "name": {
+              "de": "Leber",
+              "en": null,
+              "ar": null
+             },
+             "text": null,
+             "price": 850,
+             "allergens": [
+              "milk"
+             ],
+             "additives": [],
+             "traces": [],
+             "caffeine": null,
+             "offWith": [
+              "leberteller"
+             ]
+            }
+           ]
+          }
+         ],
+         "extras": [],
+         "includes": [],
+         "contains": [],
+         "offWith": []
+        },
+        {
+         "id": "leberteller",
+         "name": {
+          "de": "Leberteller",
+          "en": null,
+          "ar": null
+         },
+         "text": null,
+         "price": 1500,
+         "diet": null,
+         "allergens": [
+          "milk"
+         ],
+         "additives": [],
+         "traces": [],
+         "caffeine": null,
+         "choices": [],
+         "extras": [],
+         "includes": [],
+         "contains": [],
+         "offWith": [
+          "bowl:leber"
+         ]
+        },
+        {
+         "id": "menue",
+         "name": {
+          "de": "Suppenmenü",
+          "en": null,
+          "ar": null
+         },
+         "text": null,
+         "price": 900,
+         "diet": null,
+         "allergens": [
+          "wheat"
+         ],
+         "additives": [],
+         "traces": [],
+         "caffeine": null,
+         "choices": [],
+         "extras": [],
+         "includes": [
+          "getraenk"
+         ],
+         "contains": [
+          "linsensuppe"
+         ],
+         "offWith": []
+        }
+       ]
+      },
+      {
+       "id": "suesses-und-getraenke",
+       "name": {
+        "de": "Süßes und Getränke",
+        "en": null,
+        "ar": null
+       },
+       "dishes": [
+        {
+         "id": "mandelkuchen",
+         "name": {
+          "de": "Mandelkuchen",
+          "en": null,
+          "ar": null
+         },
+         "text": null,
+         "price": 550,
+         "diet": null,
+         "allergens": [
+          "almonds",
+          "eggs",
+          "wheat"
+         ],
+         "additives": [],
+         "traces": [
+          "nuts"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "extras": [],
+         "includes": [],
+         "contains": [],
+         "offWith": []
+        },
+        {
+         "id": "cola",
+         "name": {
+          "de": "Cola",
+          "en": null,
+          "ar": null
+         },
+         "text": null,
+         "price": 350,
+         "diet": null,
+         "allergens": [],
+         "additives": [
+          "antioxidant",
+          "colour"
+         ],
+         "traces": [],
+         "caffeine": {
+          "mgPer100ml": 25
+         },
+         "choices": [],
+         "extras": [],
+         "includes": [],
+         "contains": [],
+         "offWith": []
+        },
+        {
+         "id": "wasser",
+         "name": {
+          "de": "Wasser",
+          "en": null,
+          "ar": null
+         },
+         "text": null,
+         "price": 250,
+         "diet": null,
+         "allergens": [],
+         "additives": [],
+         "traces": [],
+         "caffeine": null,
+         "choices": [],
+         "extras": [],
+         "includes": [],
+         "contains": [],
+         "offWith": []
+        }
+       ]
+      }
+     ],
+     "groups": [
+      {
+       "id": "getraenk",
+       "name": {
+        "de": "Getränk",
+        "en": "Drink",
+        "ar": "مشروب"
+       },
+       "max": 1,
+       "dishes": [
+        "cola",
+        "wasser"
+       ]
+      },
+      {
+       "id": "dazu",
+       "name": {
+        "de": "Dazu",
+        "en": null,
+        "ar": null
+       },
+       "max": 2,
+       "dishes": [
+        "wasser",
+        "cola",
+        "mandelkuchen"
+       ]
+      }
+     ]
+    },
+    "faults": [],
+    "admin": {
+     "prices": false,
+     "extras": false,
+     "unused": []
+    },
+    "off": [],
+    "prints": {
+     "languages": [
+      "de",
+      "en",
+      "ar"
+     ],
+     "allergens": [
+      "wheat",
+      "rye",
+      "barley",
+      "oats",
+      "spelt",
+      "khorasan",
+      "crustaceans",
+      "eggs",
+      "fish",
+      "peanuts",
+      "soy",
+      "milk",
+      "almonds",
+      "hazelnuts",
+      "walnuts",
+      "cashews",
+      "pecans",
+      "brazil_nuts",
+      "pistachios",
+      "macadamias",
+      "celery",
+      "mustard",
+      "sesame",
+      "sulphites",
+      "lupin",
+      "molluscs"
+     ],
+     "traces": [
+      "wheat",
+      "rye",
+      "barley",
+      "oats",
+      "spelt",
+      "khorasan",
+      "crustaceans",
+      "eggs",
+      "fish",
+      "peanuts",
+      "soy",
+      "milk",
+      "almonds",
+      "hazelnuts",
+      "walnuts",
+      "cashews",
+      "pecans",
+      "brazil_nuts",
+      "pistachios",
+      "macadamias",
+      "celery",
+      "mustard",
+      "sesame",
+      "sulphites",
+      "lupin",
+      "molluscs",
+      "cereals",
+      "nuts"
+     ],
+     "additives": [
+      "colour",
+      "preservative",
+      "nitrite_salt",
+      "nitrate",
+      "nitrite_salt_and_nitrate",
+      "antioxidant",
+      "flavour_enhancer",
+      "blackened",
+      "waxed",
+      "phosphate",
+      "sweeteners",
+      "phenylalanine",
+      "laxative",
+      "quinine"
+     ]
+    },
+    "limits": {
+     "categories": 40,
+     "dishes": 200,
+     "choices": 5,
+     "options": 30,
+     "groups": 30,
+     "refs": 40,
+     "parts": 20,
+     "name": 80,
+     "text": 600,
+     "id": 60,
+     "groupId": 40,
+     "groupName": 60,
+     "optionId": 80,
+     "price": 99999,
+     "lineKey": 400,
+     "lineName": 250,
+     "linePrice": 500000,
+     "bytes": 200000
+    },
+    "readAt": "2026-12-14T12:00:00.000Z"
+   },
+   "receipt": null
+  }
+ },
+ {
+  "name": "menu applied",
+  "path": "/api/commands/menu",
+  "request": {
+   "version": 1,
+   "commandId": "00000007-1111-4111-8111-111111111111",
+   "expectedState": "0000000000000000000000000000000000000000000000000000000000000009",
+   "value": {
+    "version": 1,
+    "currency": "EUR",
+    "languages": [
+     "de",
+     "en",
+     "ar"
+    ],
+    "categories": [
+     {
+      "id": "speisen",
+      "name": {
+       "de": "Speisen",
+       "en": "Dishes",
+       "ar": "أطباق"
+      },
+      "dishes": [
+       {
+        "id": "linsensuppe",
+        "name": {
+         "de": "Linsensuppe",
+         "en": "Lentil soup",
+         "ar": "شوربة عدس"
+        },
+        "text": {
+         "de": "Mit Brot & Zitrone \"hausgemacht\"",
+         "en": "With <bread>",
+         "ar": null
+        },
+        "price": 600,
+        "diet": "vegan",
+        "allergens": [
+         "wheat"
+        ],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [],
+        "extras": [
+         "dazu"
+        ],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       },
+       {
+        "id": "bowl",
+        "name": {
+         "de": "Bowl",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": null,
+        "diet": null,
+        "allergens": [
+         "milk",
+         "sesame",
+         "wheat"
+        ],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [
+         {
+          "id": "basis",
+          "name": {
+           "de": "Basis",
+           "en": "Base",
+           "ar": "الأساس"
+          },
+          "adds": false,
+          "options": [
+           {
+            "id": "reis",
+            "name": {
+             "de": "Reis",
+             "en": null,
+             "ar": null
+            },
+            "text": null,
+            "price": 900,
+            "allergens": [],
+            "additives": [],
+            "traces": [],
+            "caffeine": null,
+            "offWith": []
+           },
+           {
+            "id": "nudeln",
+            "name": {
+             "de": "Nudeln",
+             "en": null,
+             "ar": null
+            },
+            "text": null,
+            "price": 900,
+            "allergens": [
+             "wheat"
+            ],
+            "additives": [],
+            "traces": [],
+            "caffeine": null,
+            "offWith": []
+           }
+          ]
+         },
+         {
+          "id": "topping",
+          "name": {
+           "de": "Topping",
+           "en": null,
+           "ar": null
+          },
+          "adds": true,
+          "options": [
+           {
+            "id": "gemuese",
+            "name": {
+             "de": "Gemüse",
+             "en": null,
+             "ar": null
+            },
+            "text": null,
+            "price": null,
+            "allergens": [],
+            "additives": [],
+            "traces": [],
+            "caffeine": null,
+            "offWith": []
+           },
+           {
+            "id": "leber",
+            "name": {
+             "de": "Leber",
+             "en": null,
+             "ar": null
+            },
+            "text": null,
+            "price": 850,
+            "allergens": [
+             "milk"
+            ],
+            "additives": [],
+            "traces": [],
+            "caffeine": null,
+            "offWith": [
+             "leberteller"
+            ]
+           }
+          ]
+         }
+        ],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       },
+       {
+        "id": "leberteller",
+        "name": {
+         "de": "Leberteller",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 1500,
+        "diet": null,
+        "allergens": [
+         "milk"
+        ],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": [
+         "bowl:leber"
+        ]
+       },
+       {
+        "id": "menue",
+        "name": {
+         "de": "Suppenmenü",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 900,
+        "diet": null,
+        "allergens": [
+         "wheat"
+        ],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [],
+        "extras": [],
+        "includes": [
+         "getraenk"
+        ],
+        "contains": [
+         "linsensuppe"
+        ],
+        "offWith": []
+       }
+      ]
+     },
+     {
+      "id": "suesses-und-getraenke",
+      "name": {
+       "de": "Süßes und Getränke",
+       "en": null,
+       "ar": null
+      },
+      "dishes": [
+       {
+        "id": "mandelkuchen",
+        "name": {
+         "de": "Mandelkuchen",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 550,
+        "diet": null,
+        "allergens": [
+         "almonds",
+         "eggs",
+         "wheat"
+        ],
+        "additives": [],
+        "traces": [
+         "nuts"
+        ],
+        "caffeine": null,
+        "choices": [],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       },
+       {
+        "id": "cola",
+        "name": {
+         "de": "Cola",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 380,
+        "diet": null,
+        "allergens": [],
+        "additives": [
+         "antioxidant",
+         "colour"
+        ],
+        "traces": [],
+        "caffeine": {
+         "mgPer100ml": 25
+        },
+        "choices": [],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       },
+       {
+        "id": "wasser",
+        "name": {
+         "de": "Wasser",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 250,
+        "diet": null,
+        "allergens": [],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       }
+      ]
+     }
+    ],
+    "groups": [
+     {
+      "id": "getraenk",
+      "name": {
+       "de": "Getränk",
+       "en": "Drink",
+       "ar": "مشروب"
+      },
+      "max": 1,
+      "dishes": [
+       "cola",
+       "wasser"
+      ]
+     },
+     {
+      "id": "dazu",
+      "name": {
+       "de": "Dazu",
+       "en": null,
+       "ar": null
+      },
+      "max": 2,
+      "dishes": [
+       "wasser",
+       "cola",
+       "mandelkuchen"
+      ]
+     }
+    ]
+   }
+  },
+  "status": 200,
+  "answer": {
+   "version": 1,
+   "outcome": "applied",
+   "commandId": "00000007-1111-4111-8111-111111111111",
+   "receipt": {
+    "commandId": "00000007-1111-4111-8111-111111111111",
+    "topic": "menu",
+    "changed": true,
+    "at": "2026-12-14T12:00:00.000Z"
+   },
+   "look": {
+    "can": {
+     "menu": true
+    },
+    "state": "0000000000000000000000000000000000000000000000000000000000000010",
+    "corrupt": false,
+    "source": "sent",
+    "document": {
+     "categories": [
+      {
+       "dishes": [
+        {
+         "additives": [],
+         "allergens": [
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": "vegan",
+         "extras": [
+          "dazu"
+         ],
+         "id": "linsensuppe",
+         "includes": [],
+         "name": {
+          "ar": "شوربة عدس",
+          "de": "Linsensuppe",
+          "en": "Lentil soup"
+         },
+         "offWith": [],
+         "price": 600,
+         "text": {
+          "ar": null,
+          "de": "Mit Brot & Zitrone \"hausgemacht\"",
+          "en": "With <bread>"
+         },
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [
+          "milk",
+          "sesame",
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [
+          {
+           "adds": false,
+           "id": "basis",
+           "name": {
+            "ar": "الأساس",
+            "de": "Basis",
+            "en": "Base"
+           },
+           "options": [
+            {
+             "additives": [],
+             "allergens": [],
+             "caffeine": null,
+             "id": "reis",
+             "name": {
+              "ar": null,
+              "de": "Reis",
+              "en": null
+             },
+             "offWith": [],
+             "price": 900,
+             "text": null,
+             "traces": []
+            },
+            {
+             "additives": [],
+             "allergens": [
+              "wheat"
+             ],
+             "caffeine": null,
+             "id": "nudeln",
+             "name": {
+              "ar": null,
+              "de": "Nudeln",
+              "en": null
+             },
+             "offWith": [],
+             "price": 900,
+             "text": null,
+             "traces": []
+            }
+           ]
+          },
+          {
+           "adds": true,
+           "id": "topping",
+           "name": {
+            "ar": null,
+            "de": "Topping",
+            "en": null
+           },
+           "options": [
+            {
+             "additives": [],
+             "allergens": [],
+             "caffeine": null,
+             "id": "gemuese",
+             "name": {
+              "ar": null,
+              "de": "Gemüse",
+              "en": null
+             },
+             "offWith": [],
+             "price": null,
+             "text": null,
+             "traces": []
+            },
+            {
+             "additives": [],
+             "allergens": [
+              "milk"
+             ],
+             "caffeine": null,
+             "id": "leber",
+             "name": {
+              "ar": null,
+              "de": "Leber",
+              "en": null
+             },
+             "offWith": [
+              "leberteller"
+             ],
+             "price": 850,
+             "text": null,
+             "traces": []
+            }
+           ]
+          }
+         ],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "bowl",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Bowl",
+          "en": null
+         },
+         "offWith": [],
+         "price": null,
+         "text": null,
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [
+          "milk"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "leberteller",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Leberteller",
+          "en": null
+         },
+         "offWith": [
+          "bowl:leber"
+         ],
+         "price": 1500,
+         "text": null,
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [
+          "linsensuppe"
+         ],
+         "diet": null,
+         "extras": [],
+         "id": "menue",
+         "includes": [
+          "getraenk"
+         ],
+         "name": {
+          "ar": null,
+          "de": "Suppenmenü",
+          "en": null
+         },
+         "offWith": [],
+         "price": 900,
+         "text": null,
+         "traces": []
+        }
+       ],
+       "id": "speisen",
+       "name": {
+        "ar": "أطباق",
+        "de": "Speisen",
+        "en": "Dishes"
+       }
+      },
+      {
+       "dishes": [
+        {
+         "additives": [],
+         "allergens": [
+          "almonds",
+          "eggs",
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "mandelkuchen",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Mandelkuchen",
+          "en": null
+         },
+         "offWith": [],
+         "price": 550,
+         "text": null,
+         "traces": [
+          "nuts"
+         ]
+        },
+        {
+         "additives": [
+          "antioxidant",
+          "colour"
+         ],
+         "allergens": [],
+         "caffeine": {
+          "mgPer100ml": 25
+         },
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "cola",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Cola",
+          "en": null
+         },
+         "offWith": [],
+         "price": 380,
+         "text": null,
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "wasser",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Wasser",
+          "en": null
+         },
+         "offWith": [],
+         "price": 250,
+         "text": null,
+         "traces": []
+        }
+       ],
+       "id": "suesses-und-getraenke",
+       "name": {
+        "ar": null,
+        "de": "Süßes und Getränke",
+        "en": null
+       }
+      }
+     ],
+     "currency": "EUR",
+     "groups": [
+      {
+       "dishes": [
+        "cola",
+        "wasser"
+       ],
+       "id": "getraenk",
+       "max": 1,
+       "name": {
+        "ar": "مشروب",
+        "de": "Getränk",
+        "en": "Drink"
+       }
+      },
+      {
+       "dishes": [
+        "wasser",
+        "cola",
+        "mandelkuchen"
+       ],
+       "id": "dazu",
+       "max": 2,
+       "name": {
+        "ar": null,
+        "de": "Dazu",
+        "en": null
+       }
+      }
+     ],
+     "languages": [
+      "de",
+      "en",
+      "ar"
+     ],
+     "version": 1
+    },
+    "faults": [],
+    "admin": {
+     "prices": false,
+     "extras": false,
+     "unused": []
+    },
+    "off": [],
+    "prints": {
+     "languages": [
+      "de",
+      "en",
+      "ar"
+     ],
+     "allergens": [
+      "wheat",
+      "rye",
+      "barley",
+      "oats",
+      "spelt",
+      "khorasan",
+      "crustaceans",
+      "eggs",
+      "fish",
+      "peanuts",
+      "soy",
+      "milk",
+      "almonds",
+      "hazelnuts",
+      "walnuts",
+      "cashews",
+      "pecans",
+      "brazil_nuts",
+      "pistachios",
+      "macadamias",
+      "celery",
+      "mustard",
+      "sesame",
+      "sulphites",
+      "lupin",
+      "molluscs"
+     ],
+     "traces": [
+      "wheat",
+      "rye",
+      "barley",
+      "oats",
+      "spelt",
+      "khorasan",
+      "crustaceans",
+      "eggs",
+      "fish",
+      "peanuts",
+      "soy",
+      "milk",
+      "almonds",
+      "hazelnuts",
+      "walnuts",
+      "cashews",
+      "pecans",
+      "brazil_nuts",
+      "pistachios",
+      "macadamias",
+      "celery",
+      "mustard",
+      "sesame",
+      "sulphites",
+      "lupin",
+      "molluscs",
+      "cereals",
+      "nuts"
+     ],
+     "additives": [
+      "colour",
+      "preservative",
+      "nitrite_salt",
+      "nitrate",
+      "nitrite_salt_and_nitrate",
+      "antioxidant",
+      "flavour_enhancer",
+      "blackened",
+      "waxed",
+      "phosphate",
+      "sweeteners",
+      "phenylalanine",
+      "laxative",
+      "quinine"
+     ]
+    },
+    "limits": {
+     "categories": 40,
+     "dishes": 200,
+     "choices": 5,
+     "options": 30,
+     "groups": 30,
+     "refs": 40,
+     "parts": 20,
+     "name": 80,
+     "text": 600,
+     "id": 60,
+     "groupId": 40,
+     "groupName": 60,
+     "optionId": 80,
+     "price": 99999,
+     "lineKey": 400,
+     "lineName": 250,
+     "linePrice": 500000,
+     "bytes": 200000
+    },
+    "readAt": "2026-12-14T12:00:00.000Z"
+   }
+  }
+ },
+ {
+  "name": "menu changed meanwhile",
+  "path": "/api/commands/menu",
+  "request": {
+   "version": 1,
+   "commandId": "00000008-1111-4111-8111-111111111111",
+   "expectedState": "0000000000000000000000000000000000000000000000000000000000000009",
+   "value": {
+    "version": 1,
+    "currency": "EUR",
+    "languages": [
+     "de",
+     "en",
+     "ar"
+    ],
+    "categories": [
+     {
+      "id": "speisen",
+      "name": {
+       "de": "Speisen",
+       "en": "Dishes",
+       "ar": "أطباق"
+      },
+      "dishes": [
+       {
+        "id": "linsensuppe",
+        "name": {
+         "de": "Linsensuppe",
+         "en": "Lentil soup",
+         "ar": "شوربة عدس"
+        },
+        "text": {
+         "de": "Mit Brot & Zitrone \"hausgemacht\"",
+         "en": "With <bread>",
+         "ar": null
+        },
+        "price": 600,
+        "diet": "vegan",
+        "allergens": [
+         "wheat"
+        ],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [],
+        "extras": [
+         "dazu"
+        ],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       },
+       {
+        "id": "bowl",
+        "name": {
+         "de": "Bowl",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": null,
+        "diet": null,
+        "allergens": [
+         "milk",
+         "sesame",
+         "wheat"
+        ],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [
+         {
+          "id": "basis",
+          "name": {
+           "de": "Basis",
+           "en": "Base",
+           "ar": "الأساس"
+          },
+          "adds": false,
+          "options": [
+           {
+            "id": "reis",
+            "name": {
+             "de": "Reis",
+             "en": null,
+             "ar": null
+            },
+            "text": null,
+            "price": 900,
+            "allergens": [],
+            "additives": [],
+            "traces": [],
+            "caffeine": null,
+            "offWith": []
+           },
+           {
+            "id": "nudeln",
+            "name": {
+             "de": "Nudeln",
+             "en": null,
+             "ar": null
+            },
+            "text": null,
+            "price": 900,
+            "allergens": [
+             "wheat"
+            ],
+            "additives": [],
+            "traces": [],
+            "caffeine": null,
+            "offWith": []
+           }
+          ]
+         },
+         {
+          "id": "topping",
+          "name": {
+           "de": "Topping",
+           "en": null,
+           "ar": null
+          },
+          "adds": true,
+          "options": [
+           {
+            "id": "gemuese",
+            "name": {
+             "de": "Gemüse",
+             "en": null,
+             "ar": null
+            },
+            "text": null,
+            "price": null,
+            "allergens": [],
+            "additives": [],
+            "traces": [],
+            "caffeine": null,
+            "offWith": []
+           },
+           {
+            "id": "leber",
+            "name": {
+             "de": "Leber",
+             "en": null,
+             "ar": null
+            },
+            "text": null,
+            "price": 850,
+            "allergens": [
+             "milk"
+            ],
+            "additives": [],
+            "traces": [],
+            "caffeine": null,
+            "offWith": [
+             "leberteller"
+            ]
+           }
+          ]
+         }
+        ],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       },
+       {
+        "id": "leberteller",
+        "name": {
+         "de": "Leberteller",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 1500,
+        "diet": null,
+        "allergens": [
+         "milk"
+        ],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": [
+         "bowl:leber"
+        ]
+       },
+       {
+        "id": "menue",
+        "name": {
+         "de": "Suppenmenü",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 900,
+        "diet": null,
+        "allergens": [
+         "wheat"
+        ],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [],
+        "extras": [],
+        "includes": [
+         "getraenk"
+        ],
+        "contains": [
+         "linsensuppe"
+        ],
+        "offWith": []
+       }
+      ]
+     },
+     {
+      "id": "suesses-und-getraenke",
+      "name": {
+       "de": "Süßes und Getränke",
+       "en": null,
+       "ar": null
+      },
+      "dishes": [
+       {
+        "id": "mandelkuchen",
+        "name": {
+         "de": "Mandelkuchen",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 550,
+        "diet": null,
+        "allergens": [
+         "almonds",
+         "eggs",
+         "wheat"
+        ],
+        "additives": [],
+        "traces": [
+         "nuts"
+        ],
+        "caffeine": null,
+        "choices": [],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       },
+       {
+        "id": "cola",
+        "name": {
+         "de": "Cola",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 380,
+        "diet": null,
+        "allergens": [],
+        "additives": [
+         "antioxidant",
+         "colour"
+        ],
+        "traces": [],
+        "caffeine": {
+         "mgPer100ml": 25
+        },
+        "choices": [],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       },
+       {
+        "id": "wasser",
+        "name": {
+         "de": "Wasser",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 250,
+        "diet": null,
+        "allergens": [],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       }
+      ]
+     }
+    ],
+    "groups": [
+     {
+      "id": "getraenk",
+      "name": {
+       "de": "Getränk",
+       "en": "Drink",
+       "ar": "مشروب"
+      },
+      "max": 1,
+      "dishes": [
+       "cola",
+       "wasser"
+      ]
+     },
+     {
+      "id": "dazu",
+      "name": {
+       "de": "Dazu",
+       "en": null,
+       "ar": null
+      },
+      "max": 2,
+      "dishes": [
+       "wasser",
+       "cola",
+       "mandelkuchen"
+      ]
+     }
+    ]
+   }
+  },
+  "status": 409,
+  "answer": {
+   "version": 1,
+   "outcome": "refused",
+   "error": {
+    "code": "changed",
+    "message": "The setting changed meanwhile. Nothing was written."
+   },
+   "commandId": "00000008-1111-4111-8111-111111111111",
+   "receipt": null,
+   "look": {
+    "can": {
+     "menu": true
+    },
+    "state": "0000000000000000000000000000000000000000000000000000000000000010",
+    "corrupt": false,
+    "source": "sent",
+    "document": {
+     "categories": [
+      {
+       "dishes": [
+        {
+         "additives": [],
+         "allergens": [
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": "vegan",
+         "extras": [
+          "dazu"
+         ],
+         "id": "linsensuppe",
+         "includes": [],
+         "name": {
+          "ar": "شوربة عدس",
+          "de": "Linsensuppe",
+          "en": "Lentil soup"
+         },
+         "offWith": [],
+         "price": 600,
+         "text": {
+          "ar": null,
+          "de": "Mit Brot & Zitrone \"hausgemacht\"",
+          "en": "With <bread>"
+         },
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [
+          "milk",
+          "sesame",
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [
+          {
+           "adds": false,
+           "id": "basis",
+           "name": {
+            "ar": "الأساس",
+            "de": "Basis",
+            "en": "Base"
+           },
+           "options": [
+            {
+             "additives": [],
+             "allergens": [],
+             "caffeine": null,
+             "id": "reis",
+             "name": {
+              "ar": null,
+              "de": "Reis",
+              "en": null
+             },
+             "offWith": [],
+             "price": 900,
+             "text": null,
+             "traces": []
+            },
+            {
+             "additives": [],
+             "allergens": [
+              "wheat"
+             ],
+             "caffeine": null,
+             "id": "nudeln",
+             "name": {
+              "ar": null,
+              "de": "Nudeln",
+              "en": null
+             },
+             "offWith": [],
+             "price": 900,
+             "text": null,
+             "traces": []
+            }
+           ]
+          },
+          {
+           "adds": true,
+           "id": "topping",
+           "name": {
+            "ar": null,
+            "de": "Topping",
+            "en": null
+           },
+           "options": [
+            {
+             "additives": [],
+             "allergens": [],
+             "caffeine": null,
+             "id": "gemuese",
+             "name": {
+              "ar": null,
+              "de": "Gemüse",
+              "en": null
+             },
+             "offWith": [],
+             "price": null,
+             "text": null,
+             "traces": []
+            },
+            {
+             "additives": [],
+             "allergens": [
+              "milk"
+             ],
+             "caffeine": null,
+             "id": "leber",
+             "name": {
+              "ar": null,
+              "de": "Leber",
+              "en": null
+             },
+             "offWith": [
+              "leberteller"
+             ],
+             "price": 850,
+             "text": null,
+             "traces": []
+            }
+           ]
+          }
+         ],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "bowl",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Bowl",
+          "en": null
+         },
+         "offWith": [],
+         "price": null,
+         "text": null,
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [
+          "milk"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "leberteller",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Leberteller",
+          "en": null
+         },
+         "offWith": [
+          "bowl:leber"
+         ],
+         "price": 1500,
+         "text": null,
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [
+          "linsensuppe"
+         ],
+         "diet": null,
+         "extras": [],
+         "id": "menue",
+         "includes": [
+          "getraenk"
+         ],
+         "name": {
+          "ar": null,
+          "de": "Suppenmenü",
+          "en": null
+         },
+         "offWith": [],
+         "price": 900,
+         "text": null,
+         "traces": []
+        }
+       ],
+       "id": "speisen",
+       "name": {
+        "ar": "أطباق",
+        "de": "Speisen",
+        "en": "Dishes"
+       }
+      },
+      {
+       "dishes": [
+        {
+         "additives": [],
+         "allergens": [
+          "almonds",
+          "eggs",
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "mandelkuchen",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Mandelkuchen",
+          "en": null
+         },
+         "offWith": [],
+         "price": 550,
+         "text": null,
+         "traces": [
+          "nuts"
+         ]
+        },
+        {
+         "additives": [
+          "antioxidant",
+          "colour"
+         ],
+         "allergens": [],
+         "caffeine": {
+          "mgPer100ml": 25
+         },
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "cola",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Cola",
+          "en": null
+         },
+         "offWith": [],
+         "price": 380,
+         "text": null,
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "wasser",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Wasser",
+          "en": null
+         },
+         "offWith": [],
+         "price": 250,
+         "text": null,
+         "traces": []
+        }
+       ],
+       "id": "suesses-und-getraenke",
+       "name": {
+        "ar": null,
+        "de": "Süßes und Getränke",
+        "en": null
+       }
+      }
+     ],
+     "currency": "EUR",
+     "groups": [
+      {
+       "dishes": [
+        "cola",
+        "wasser"
+       ],
+       "id": "getraenk",
+       "max": 1,
+       "name": {
+        "ar": "مشروب",
+        "de": "Getränk",
+        "en": "Drink"
+       }
+      },
+      {
+       "dishes": [
+        "wasser",
+        "cola",
+        "mandelkuchen"
+       ],
+       "id": "dazu",
+       "max": 2,
+       "name": {
+        "ar": null,
+        "de": "Dazu",
+        "en": null
+       }
+      }
+     ],
+     "languages": [
+      "de",
+      "en",
+      "ar"
+     ],
+     "version": 1
+    },
+    "faults": [],
+    "admin": {
+     "prices": false,
+     "extras": false,
+     "unused": []
+    },
+    "off": [],
+    "prints": {
+     "languages": [
+      "de",
+      "en",
+      "ar"
+     ],
+     "allergens": [
+      "wheat",
+      "rye",
+      "barley",
+      "oats",
+      "spelt",
+      "khorasan",
+      "crustaceans",
+      "eggs",
+      "fish",
+      "peanuts",
+      "soy",
+      "milk",
+      "almonds",
+      "hazelnuts",
+      "walnuts",
+      "cashews",
+      "pecans",
+      "brazil_nuts",
+      "pistachios",
+      "macadamias",
+      "celery",
+      "mustard",
+      "sesame",
+      "sulphites",
+      "lupin",
+      "molluscs"
+     ],
+     "traces": [
+      "wheat",
+      "rye",
+      "barley",
+      "oats",
+      "spelt",
+      "khorasan",
+      "crustaceans",
+      "eggs",
+      "fish",
+      "peanuts",
+      "soy",
+      "milk",
+      "almonds",
+      "hazelnuts",
+      "walnuts",
+      "cashews",
+      "pecans",
+      "brazil_nuts",
+      "pistachios",
+      "macadamias",
+      "celery",
+      "mustard",
+      "sesame",
+      "sulphites",
+      "lupin",
+      "molluscs",
+      "cereals",
+      "nuts"
+     ],
+     "additives": [
+      "colour",
+      "preservative",
+      "nitrite_salt",
+      "nitrate",
+      "nitrite_salt_and_nitrate",
+      "antioxidant",
+      "flavour_enhancer",
+      "blackened",
+      "waxed",
+      "phosphate",
+      "sweeteners",
+      "phenylalanine",
+      "laxative",
+      "quinine"
+     ]
+    },
+    "limits": {
+     "categories": 40,
+     "dishes": 200,
+     "choices": 5,
+     "options": 30,
+     "groups": 30,
+     "refs": 40,
+     "parts": 20,
+     "name": 80,
+     "text": 600,
+     "id": 60,
+     "groupId": 40,
+     "groupName": 60,
+     "optionId": 80,
+     "price": 99999,
+     "lineKey": 400,
+     "lineName": 250,
+     "linePrice": 500000,
+     "bytes": 200000
+    },
+    "readAt": "2026-12-14T12:00:00.000Z"
+   }
+  }
+ },
+ {
+  "name": "menu look after",
+  "path": "/api/commands/menu/look",
+  "request": {
+   "version": 1,
+   "commandId": "00000007-1111-4111-8111-111111111111"
+  },
+  "status": 200,
+  "answer": {
+   "version": 1,
+   "outcome": "look",
+   "look": {
+    "can": {
+     "menu": true
+    },
+    "state": "0000000000000000000000000000000000000000000000000000000000000010",
+    "corrupt": false,
+    "source": "sent",
+    "document": {
+     "categories": [
+      {
+       "dishes": [
+        {
+         "additives": [],
+         "allergens": [
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": "vegan",
+         "extras": [
+          "dazu"
+         ],
+         "id": "linsensuppe",
+         "includes": [],
+         "name": {
+          "ar": "شوربة عدس",
+          "de": "Linsensuppe",
+          "en": "Lentil soup"
+         },
+         "offWith": [],
+         "price": 600,
+         "text": {
+          "ar": null,
+          "de": "Mit Brot & Zitrone \"hausgemacht\"",
+          "en": "With <bread>"
+         },
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [
+          "milk",
+          "sesame",
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [
+          {
+           "adds": false,
+           "id": "basis",
+           "name": {
+            "ar": "الأساس",
+            "de": "Basis",
+            "en": "Base"
+           },
+           "options": [
+            {
+             "additives": [],
+             "allergens": [],
+             "caffeine": null,
+             "id": "reis",
+             "name": {
+              "ar": null,
+              "de": "Reis",
+              "en": null
+             },
+             "offWith": [],
+             "price": 900,
+             "text": null,
+             "traces": []
+            },
+            {
+             "additives": [],
+             "allergens": [
+              "wheat"
+             ],
+             "caffeine": null,
+             "id": "nudeln",
+             "name": {
+              "ar": null,
+              "de": "Nudeln",
+              "en": null
+             },
+             "offWith": [],
+             "price": 900,
+             "text": null,
+             "traces": []
+            }
+           ]
+          },
+          {
+           "adds": true,
+           "id": "topping",
+           "name": {
+            "ar": null,
+            "de": "Topping",
+            "en": null
+           },
+           "options": [
+            {
+             "additives": [],
+             "allergens": [],
+             "caffeine": null,
+             "id": "gemuese",
+             "name": {
+              "ar": null,
+              "de": "Gemüse",
+              "en": null
+             },
+             "offWith": [],
+             "price": null,
+             "text": null,
+             "traces": []
+            },
+            {
+             "additives": [],
+             "allergens": [
+              "milk"
+             ],
+             "caffeine": null,
+             "id": "leber",
+             "name": {
+              "ar": null,
+              "de": "Leber",
+              "en": null
+             },
+             "offWith": [
+              "leberteller"
+             ],
+             "price": 850,
+             "text": null,
+             "traces": []
+            }
+           ]
+          }
+         ],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "bowl",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Bowl",
+          "en": null
+         },
+         "offWith": [],
+         "price": null,
+         "text": null,
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [
+          "milk"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "leberteller",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Leberteller",
+          "en": null
+         },
+         "offWith": [
+          "bowl:leber"
+         ],
+         "price": 1500,
+         "text": null,
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [
+          "linsensuppe"
+         ],
+         "diet": null,
+         "extras": [],
+         "id": "menue",
+         "includes": [
+          "getraenk"
+         ],
+         "name": {
+          "ar": null,
+          "de": "Suppenmenü",
+          "en": null
+         },
+         "offWith": [],
+         "price": 900,
+         "text": null,
+         "traces": []
+        }
+       ],
+       "id": "speisen",
+       "name": {
+        "ar": "أطباق",
+        "de": "Speisen",
+        "en": "Dishes"
+       }
+      },
+      {
+       "dishes": [
+        {
+         "additives": [],
+         "allergens": [
+          "almonds",
+          "eggs",
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "mandelkuchen",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Mandelkuchen",
+          "en": null
+         },
+         "offWith": [],
+         "price": 550,
+         "text": null,
+         "traces": [
+          "nuts"
+         ]
+        },
+        {
+         "additives": [
+          "antioxidant",
+          "colour"
+         ],
+         "allergens": [],
+         "caffeine": {
+          "mgPer100ml": 25
+         },
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "cola",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Cola",
+          "en": null
+         },
+         "offWith": [],
+         "price": 380,
+         "text": null,
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "wasser",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Wasser",
+          "en": null
+         },
+         "offWith": [],
+         "price": 250,
+         "text": null,
+         "traces": []
+        }
+       ],
+       "id": "suesses-und-getraenke",
+       "name": {
+        "ar": null,
+        "de": "Süßes und Getränke",
+        "en": null
+       }
+      }
+     ],
+     "currency": "EUR",
+     "groups": [
+      {
+       "dishes": [
+        "cola",
+        "wasser"
+       ],
+       "id": "getraenk",
+       "max": 1,
+       "name": {
+        "ar": "مشروب",
+        "de": "Getränk",
+        "en": "Drink"
+       }
+      },
+      {
+       "dishes": [
+        "wasser",
+        "cola",
+        "mandelkuchen"
+       ],
+       "id": "dazu",
+       "max": 2,
+       "name": {
+        "ar": null,
+        "de": "Dazu",
+        "en": null
+       }
+      }
+     ],
+     "languages": [
+      "de",
+      "en",
+      "ar"
+     ],
+     "version": 1
+    },
+    "faults": [],
+    "admin": {
+     "prices": false,
+     "extras": false,
+     "unused": []
+    },
+    "off": [],
+    "prints": {
+     "languages": [
+      "de",
+      "en",
+      "ar"
+     ],
+     "allergens": [
+      "wheat",
+      "rye",
+      "barley",
+      "oats",
+      "spelt",
+      "khorasan",
+      "crustaceans",
+      "eggs",
+      "fish",
+      "peanuts",
+      "soy",
+      "milk",
+      "almonds",
+      "hazelnuts",
+      "walnuts",
+      "cashews",
+      "pecans",
+      "brazil_nuts",
+      "pistachios",
+      "macadamias",
+      "celery",
+      "mustard",
+      "sesame",
+      "sulphites",
+      "lupin",
+      "molluscs"
+     ],
+     "traces": [
+      "wheat",
+      "rye",
+      "barley",
+      "oats",
+      "spelt",
+      "khorasan",
+      "crustaceans",
+      "eggs",
+      "fish",
+      "peanuts",
+      "soy",
+      "milk",
+      "almonds",
+      "hazelnuts",
+      "walnuts",
+      "cashews",
+      "pecans",
+      "brazil_nuts",
+      "pistachios",
+      "macadamias",
+      "celery",
+      "mustard",
+      "sesame",
+      "sulphites",
+      "lupin",
+      "molluscs",
+      "cereals",
+      "nuts"
+     ],
+     "additives": [
+      "colour",
+      "preservative",
+      "nitrite_salt",
+      "nitrate",
+      "nitrite_salt_and_nitrate",
+      "antioxidant",
+      "flavour_enhancer",
+      "blackened",
+      "waxed",
+      "phosphate",
+      "sweeteners",
+      "phenylalanine",
+      "laxative",
+      "quinine"
+     ]
+    },
+    "limits": {
+     "categories": 40,
+     "dishes": 200,
+     "choices": 5,
+     "options": 30,
+     "groups": 30,
+     "refs": 40,
+     "parts": 20,
+     "name": 80,
+     "text": 600,
+     "id": 60,
+     "groupId": 40,
+     "groupName": 60,
+     "optionId": 80,
+     "price": 99999,
+     "lineKey": 400,
+     "lineName": 250,
+     "linePrice": 500000,
+     "bytes": 200000
+    },
+    "readAt": "2026-12-14T12:00:00.000Z"
+   },
+   "receipt": {
+    "commandId": "00000007-1111-4111-8111-111111111111",
+    "topic": "menu",
+    "changed": true,
+    "at": "2026-12-14T12:00:00.000Z"
+   }
+  }
+ },
+ {
+  "name": "menu with an open question",
+  "path": "/api/commands/menu",
+  "request": {
+   "version": 1,
+   "commandId": "00000009-1111-4111-8111-111111111111",
+   "expectedState": "0000000000000000000000000000000000000000000000000000000000000010",
+   "value": {
+    "version": 1,
+    "currency": "EUR",
+    "languages": [
+     "de",
+     "en",
+     "ar"
+    ],
+    "categories": [
+     {
+      "id": "speisen",
+      "name": {
+       "de": "Speisen",
+       "en": "Dishes",
+       "ar": "أطباق"
+      },
+      "dishes": [
+       {
+        "id": "linsensuppe",
+        "name": {
+         "de": "Linsensuppe",
+         "en": "Lentil soup",
+         "ar": "شوربة عدس"
+        },
+        "text": {
+         "de": "Mit Brot & Zitrone \"hausgemacht\"",
+         "en": "With <bread>",
+         "ar": null
+        },
+        "price": 600,
+        "diet": "vegan",
+        "allergens": [
+         "wheat"
+        ],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [],
+        "extras": [
+         "dazu"
+        ],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       },
+       {
+        "id": "bowl",
+        "name": {
+         "de": "Bowl",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": null,
+        "diet": null,
+        "allergens": [
+         "milk",
+         "sesame",
+         "wheat"
+        ],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [
+         {
+          "id": "basis",
+          "name": {
+           "de": "Basis",
+           "en": "Base",
+           "ar": "الأساس"
+          },
+          "adds": false,
+          "options": [
+           {
+            "id": "reis",
+            "name": {
+             "de": "Reis",
+             "en": null,
+             "ar": null
+            },
+            "text": null,
+            "price": 900,
+            "allergens": [],
+            "additives": [],
+            "traces": [],
+            "caffeine": null,
+            "offWith": []
+           },
+           {
+            "id": "nudeln",
+            "name": {
+             "de": "Nudeln",
+             "en": null,
+             "ar": null
+            },
+            "text": null,
+            "price": 900,
+            "allergens": [
+             "wheat"
+            ],
+            "additives": [],
+            "traces": [],
+            "caffeine": null,
+            "offWith": []
+           }
+          ]
+         },
+         {
+          "id": "topping",
+          "name": {
+           "de": "Topping",
+           "en": null,
+           "ar": null
+          },
+          "adds": true,
+          "options": [
+           {
+            "id": "gemuese",
+            "name": {
+             "de": "Gemüse",
+             "en": null,
+             "ar": null
+            },
+            "text": null,
+            "price": null,
+            "allergens": [],
+            "additives": [],
+            "traces": [],
+            "caffeine": null,
+            "offWith": []
+           },
+           {
+            "id": "leber",
+            "name": {
+             "de": "Leber",
+             "en": null,
+             "ar": null
+            },
+            "text": null,
+            "price": 850,
+            "allergens": [
+             "milk"
+            ],
+            "additives": [],
+            "traces": [],
+            "caffeine": null,
+            "offWith": [
+             "leberteller"
+            ]
+           }
+          ]
+         }
+        ],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       },
+       {
+        "id": "leberteller",
+        "name": {
+         "de": "Leberteller",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 1500,
+        "diet": null,
+        "allergens": [
+         "milk"
+        ],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": [
+         "bowl:leber"
+        ]
+       },
+       {
+        "id": "menue",
+        "name": {
+         "de": "Suppenmenü",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 900,
+        "diet": null,
+        "allergens": [
+         "wheat"
+        ],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [],
+        "extras": [],
+        "includes": [
+         "getraenk"
+        ],
+        "contains": [
+         "linsensuppe"
+        ],
+        "offWith": []
+       }
+      ]
+     },
+     {
+      "id": "suesses-und-getraenke",
+      "name": {
+       "de": "Süßes und Getränke",
+       "en": null,
+       "ar": null
+      },
+      "dishes": [
+       {
+        "id": "mandelkuchen",
+        "name": {
+         "de": "Mandelkuchen",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 550,
+        "diet": null,
+        "allergens": [
+         "almonds",
+         "eggs",
+         "wheat"
+        ],
+        "additives": [],
+        "traces": [
+         "nuts"
+        ],
+        "caffeine": null,
+        "choices": [],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       },
+       {
+        "id": "cola",
+        "name": {
+         "de": "Cola",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 380,
+        "diet": null,
+        "allergens": null,
+        "additives": [
+         "antioxidant",
+         "colour"
+        ],
+        "traces": [],
+        "caffeine": {
+         "mgPer100ml": 25
+        },
+        "choices": [],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       },
+       {
+        "id": "wasser",
+        "name": {
+         "de": "Wasser",
+         "en": null,
+         "ar": null
+        },
+        "text": null,
+        "price": 250,
+        "diet": null,
+        "allergens": [],
+        "additives": [],
+        "traces": [],
+        "caffeine": null,
+        "choices": [],
+        "extras": [],
+        "includes": [],
+        "contains": [],
+        "offWith": []
+       }
+      ]
+     }
+    ],
+    "groups": [
+     {
+      "id": "getraenk",
+      "name": {
+       "de": "Getränk",
+       "en": "Drink",
+       "ar": "مشروب"
+      },
+      "max": 1,
+      "dishes": [
+       "cola",
+       "wasser"
+      ]
+     },
+     {
+      "id": "dazu",
+      "name": {
+       "de": "Dazu",
+       "en": null,
+       "ar": null
+      },
+      "max": 2,
+      "dishes": [
+       "wasser",
+       "cola",
+       "mandelkuchen"
+      ]
+     }
+    ]
+   }
+  },
+  "status": 409,
+  "answer": {
+   "version": 1,
+   "outcome": "refused",
+   "error": {
+    "code": "bad_value",
+    "message": "That value cannot be set. Nothing was written."
+   },
+   "commandId": "00000009-1111-4111-8111-111111111111",
+   "receipt": null,
+   "look": {
+    "can": {
+     "menu": true
+    },
+    "state": "0000000000000000000000000000000000000000000000000000000000000010",
+    "corrupt": false,
+    "source": "sent",
+    "document": {
+     "categories": [
+      {
+       "dishes": [
+        {
+         "additives": [],
+         "allergens": [
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": "vegan",
+         "extras": [
+          "dazu"
+         ],
+         "id": "linsensuppe",
+         "includes": [],
+         "name": {
+          "ar": "شوربة عدس",
+          "de": "Linsensuppe",
+          "en": "Lentil soup"
+         },
+         "offWith": [],
+         "price": 600,
+         "text": {
+          "ar": null,
+          "de": "Mit Brot & Zitrone \"hausgemacht\"",
+          "en": "With <bread>"
+         },
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [
+          "milk",
+          "sesame",
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [
+          {
+           "adds": false,
+           "id": "basis",
+           "name": {
+            "ar": "الأساس",
+            "de": "Basis",
+            "en": "Base"
+           },
+           "options": [
+            {
+             "additives": [],
+             "allergens": [],
+             "caffeine": null,
+             "id": "reis",
+             "name": {
+              "ar": null,
+              "de": "Reis",
+              "en": null
+             },
+             "offWith": [],
+             "price": 900,
+             "text": null,
+             "traces": []
+            },
+            {
+             "additives": [],
+             "allergens": [
+              "wheat"
+             ],
+             "caffeine": null,
+             "id": "nudeln",
+             "name": {
+              "ar": null,
+              "de": "Nudeln",
+              "en": null
+             },
+             "offWith": [],
+             "price": 900,
+             "text": null,
+             "traces": []
+            }
+           ]
+          },
+          {
+           "adds": true,
+           "id": "topping",
+           "name": {
+            "ar": null,
+            "de": "Topping",
+            "en": null
+           },
+           "options": [
+            {
+             "additives": [],
+             "allergens": [],
+             "caffeine": null,
+             "id": "gemuese",
+             "name": {
+              "ar": null,
+              "de": "Gemüse",
+              "en": null
+             },
+             "offWith": [],
+             "price": null,
+             "text": null,
+             "traces": []
+            },
+            {
+             "additives": [],
+             "allergens": [
+              "milk"
+             ],
+             "caffeine": null,
+             "id": "leber",
+             "name": {
+              "ar": null,
+              "de": "Leber",
+              "en": null
+             },
+             "offWith": [
+              "leberteller"
+             ],
+             "price": 850,
+             "text": null,
+             "traces": []
+            }
+           ]
+          }
+         ],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "bowl",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Bowl",
+          "en": null
+         },
+         "offWith": [],
+         "price": null,
+         "text": null,
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [
+          "milk"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "leberteller",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Leberteller",
+          "en": null
+         },
+         "offWith": [
+          "bowl:leber"
+         ],
+         "price": 1500,
+         "text": null,
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [
+          "linsensuppe"
+         ],
+         "diet": null,
+         "extras": [],
+         "id": "menue",
+         "includes": [
+          "getraenk"
+         ],
+         "name": {
+          "ar": null,
+          "de": "Suppenmenü",
+          "en": null
+         },
+         "offWith": [],
+         "price": 900,
+         "text": null,
+         "traces": []
+        }
+       ],
+       "id": "speisen",
+       "name": {
+        "ar": "أطباق",
+        "de": "Speisen",
+        "en": "Dishes"
+       }
+      },
+      {
+       "dishes": [
+        {
+         "additives": [],
+         "allergens": [
+          "almonds",
+          "eggs",
+          "wheat"
+         ],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "mandelkuchen",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Mandelkuchen",
+          "en": null
+         },
+         "offWith": [],
+         "price": 550,
+         "text": null,
+         "traces": [
+          "nuts"
+         ]
+        },
+        {
+         "additives": [
+          "antioxidant",
+          "colour"
+         ],
+         "allergens": [],
+         "caffeine": {
+          "mgPer100ml": 25
+         },
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "cola",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Cola",
+          "en": null
+         },
+         "offWith": [],
+         "price": 380,
+         "text": null,
+         "traces": []
+        },
+        {
+         "additives": [],
+         "allergens": [],
+         "caffeine": null,
+         "choices": [],
+         "contains": [],
+         "diet": null,
+         "extras": [],
+         "id": "wasser",
+         "includes": [],
+         "name": {
+          "ar": null,
+          "de": "Wasser",
+          "en": null
+         },
+         "offWith": [],
+         "price": 250,
+         "text": null,
+         "traces": []
+        }
+       ],
+       "id": "suesses-und-getraenke",
+       "name": {
+        "ar": null,
+        "de": "Süßes und Getränke",
+        "en": null
+       }
+      }
+     ],
+     "currency": "EUR",
+     "groups": [
+      {
+       "dishes": [
+        "cola",
+        "wasser"
+       ],
+       "id": "getraenk",
+       "max": 1,
+       "name": {
+        "ar": "مشروب",
+        "de": "Getränk",
+        "en": "Drink"
+       }
+      },
+      {
+       "dishes": [
+        "wasser",
+        "cola",
+        "mandelkuchen"
+       ],
+       "id": "dazu",
+       "max": 2,
+       "name": {
+        "ar": null,
+        "de": "Dazu",
+        "en": null
+       }
+      }
+     ],
+     "languages": [
+      "de",
+      "en",
+      "ar"
+     ],
+     "version": 1
+    },
+    "faults": [],
+    "admin": {
+     "prices": false,
+     "extras": false,
+     "unused": []
+    },
+    "off": [],
+    "prints": {
+     "languages": [
+      "de",
+      "en",
+      "ar"
+     ],
+     "allergens": [
+      "wheat",
+      "rye",
+      "barley",
+      "oats",
+      "spelt",
+      "khorasan",
+      "crustaceans",
+      "eggs",
+      "fish",
+      "peanuts",
+      "soy",
+      "milk",
+      "almonds",
+      "hazelnuts",
+      "walnuts",
+      "cashews",
+      "pecans",
+      "brazil_nuts",
+      "pistachios",
+      "macadamias",
+      "celery",
+      "mustard",
+      "sesame",
+      "sulphites",
+      "lupin",
+      "molluscs"
+     ],
+     "traces": [
+      "wheat",
+      "rye",
+      "barley",
+      "oats",
+      "spelt",
+      "khorasan",
+      "crustaceans",
+      "eggs",
+      "fish",
+      "peanuts",
+      "soy",
+      "milk",
+      "almonds",
+      "hazelnuts",
+      "walnuts",
+      "cashews",
+      "pecans",
+      "brazil_nuts",
+      "pistachios",
+      "macadamias",
+      "celery",
+      "mustard",
+      "sesame",
+      "sulphites",
+      "lupin",
+      "molluscs",
+      "cereals",
+      "nuts"
+     ],
+     "additives": [
+      "colour",
+      "preservative",
+      "nitrite_salt",
+      "nitrate",
+      "nitrite_salt_and_nitrate",
+      "antioxidant",
+      "flavour_enhancer",
+      "blackened",
+      "waxed",
+      "phosphate",
+      "sweeteners",
+      "phenylalanine",
+      "laxative",
+      "quinine"
+     ]
+    },
+    "limits": {
+     "categories": 40,
+     "dishes": 200,
+     "choices": 5,
+     "options": 30,
+     "groups": 30,
+     "refs": 40,
+     "parts": 20,
+     "name": 80,
+     "text": 600,
+     "id": 60,
+     "groupId": 40,
+     "groupName": 60,
+     "optionId": 80,
+     "price": 99999,
+     "lineKey": 400,
+     "lineName": 250,
+     "linePrice": 500000,
+     "bytes": 200000
+    },
+    "readAt": "2026-12-14T12:00:00.000Z"
+   },
+   "faults": [
+    {
+     "at": "cola/allergens",
+     "code": "allergens_unknown"
+    }
+   ]
+  }
  }
 ]

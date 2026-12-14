@@ -18,7 +18,7 @@
    this file existed. Losing an order to our own bookkeeping would be worse than
    the problem this solves. */
 
-import { quote, PricingError, checkRequestShape } from './pricing.js';
+import { quote, PricingError, checkRequestShape, menuStands, refuseIfMenuMoved } from './pricing.js';
 import { newReference, moneyState, NO_CHARGE_SQL } from './payments/store.js';
 import { readPostcode, townsOf } from './site-data.js';
 import { HOLDS_CLAIM, acceptStatement } from './checkout.js';
@@ -229,7 +229,7 @@ async function paymentRow(env, paymentId) {
   if (!paymentId) return null;
   return env.DB.prepare(
     `SELECT id, reference, provider, status, amount, currency, subtotal, discount, fee,
-            order_type, business, postcode, town, lines, failure_code
+            order_type, business, postcode, town, lines, failure_code, menu_revision
        FROM payments WHERE id = ?1`
   ).bind(paymentId).first();
 }
@@ -510,15 +510,16 @@ async function insertOrder(env, body, priced, payment, claimed, identity, how = 
          pay_method, postcode, lines, subtotal, discount, fee, total, currency,
          requested_time, customer_name, customer_phone, customer_address,
          customer_company, notes, claimed_payment_id, payment_check,
-         order_identity, created_at, town, admitted_at, late_handover)
+         order_identity, created_at, town, admitted_at, late_handover, menu_revision)
        SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,'EUR',?13,?14,?15,?16,?17,?18,
-              ?19,?20,?21, datetime('now'), ?22, ?26, ?27
+              ?19,?20,?21, datetime('now'), ?22, ?26, ?27, ?31
         WHERE ((?3 IS NULL AND (?19 IS NULL OR NOT EXISTS (
                 SELECT 1 FROM payments WHERE id = ?19 AND NOT ${NO_CHARGE_SQL})))
            OR (?3 IS NOT NULL AND EXISTS (
                 SELECT 1 FROM payments WHERE id = ?3 AND amount = ?23
                    AND status IN ('captured', 'pending'))))
-          AND (?24 IS NULL OR ${HOLDS_CLAIM})`
+          AND (?24 IS NULL OR ${HOLDS_CLAIM})
+          AND ${menuStands(28)}`
     ).bind(
       id, reference, link ? link.id : null,
       body.type === 'pickup' ? 'pickup' : 'delivery',
@@ -541,7 +542,10 @@ async function insertOrder(env, body, priced, payment, claimed, identity, how = 
       fence ? fence.id : null,
       fence ? fence.token : null,
       how.admittedAt ? new Date(how.admittedAt).toISOString() : null,
-      how.late ? 1 : 0
+      how.late ? 1 : 0,
+      // A paid order is written as it was paid for, whatever the menu says by now.
+      ...(link || !priced.menu ? [null, null, null] : priced.menu.generations),
+      link ? link.menu_revision ?? null : priced.menu ? priced.menu.revision : null
     );
     /* With a checkout claim the order and the claim's outcome are ONE
        transaction: the order is written only while this request holds the
@@ -550,13 +554,17 @@ async function insertOrder(env, body, priced, payment, claimed, identity, how = 
     if (fence) {
       const [wrote, accepted] = await env.DB.batch([statement, acceptStatement(env, fence.id, fence.token, id)]);
       if (Number(wrote?.meta?.changes || 0) === 0 || Number(accepted?.meta?.changes || 0) === 0) {
+        if (!link) await refuseIfMenuMoved(env, priced.menu);
         return { fenced: true };
       }
       result = wrote;
     } else {
       result = await statement.run();
     }
-    if (Number(result?.meta?.changes || 0) === 0) return null;
+    if (Number(result?.meta?.changes || 0) === 0) {
+      if (!link) await refuseIfMenuMoved(env, priced.menu);
+      return null;
+    }
     /* A captured payment was announced the moment the money arrived, and
        announcing it again would buzz the phone twice for one dinner. Every
        other order is announced here, because nothing else will: cash, a

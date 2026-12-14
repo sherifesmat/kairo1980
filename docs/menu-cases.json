@@ -1,0 +1,1327 @@
+{
+ "about": "The menu KBOSS and this site agree on: one of everything, what makes it none, and how it is written. Both sides test against this file (docs/menu-cases.json, docs/integrations/website-menu-cases.json in KBOSS).",
+ "canonical": [
+  {
+   "value": {
+    "b": [
+     1,
+     null,
+     true,
+     "ä\"\\/\n"
+    ],
+    "a": {
+     "z": "شوربة",
+     "y": {}
+    },
+    "A": "<&>"
+   },
+   "text": "{\"A\":\"<&>\",\"a\":{\"y\":{},\"z\":\"شوربة\"},\"b\":[1,null,true,\"ä\\\"\\\\/\\n\"]}"
+  }
+ ],
+ "menu": {
+  "version": 1,
+  "currency": "EUR",
+  "languages": [
+   "de",
+   "en",
+   "ar"
+  ],
+  "categories": [
+   {
+    "id": "speisen",
+    "name": {
+     "de": "Speisen",
+     "en": "Dishes",
+     "ar": "أطباق"
+    },
+    "dishes": [
+     {
+      "id": "linsensuppe",
+      "name": {
+       "de": "Linsensuppe",
+       "en": "Lentil soup",
+       "ar": "شوربة عدس"
+      },
+      "text": {
+       "de": "Mit Brot & Zitrone \"hausgemacht\"",
+       "en": "With <bread>",
+       "ar": null
+      },
+      "price": 600,
+      "diet": "vegan",
+      "allergens": [
+       "wheat"
+      ],
+      "additives": [],
+      "traces": [],
+      "caffeine": null,
+      "choices": [],
+      "extras": [
+       "dazu"
+      ],
+      "includes": [],
+      "contains": [],
+      "offWith": []
+     },
+     {
+      "id": "bowl",
+      "name": {
+       "de": "Bowl",
+       "en": null,
+       "ar": null
+      },
+      "text": null,
+      "price": null,
+      "diet": null,
+      "allergens": [
+       "sesame"
+      ],
+      "additives": [],
+      "traces": [],
+      "caffeine": null,
+      "choices": [
+       {
+        "id": "basis",
+        "name": {
+         "de": "Basis",
+         "en": "Base",
+         "ar": "الأساس"
+        },
+        "adds": false,
+        "options": [
+         {
+          "id": "reis",
+          "name": {
+           "de": "Reis",
+           "en": null,
+           "ar": null
+          },
+          "text": null,
+          "price": 900,
+          "allergens": [],
+          "additives": [],
+          "traces": [],
+          "caffeine": null,
+          "offWith": []
+         },
+         {
+          "id": "nudeln",
+          "name": {
+           "de": "Nudeln",
+           "en": null,
+           "ar": null
+          },
+          "text": null,
+          "price": 900,
+          "allergens": [
+           "wheat"
+          ],
+          "additives": [],
+          "traces": [],
+          "caffeine": null,
+          "offWith": []
+         }
+        ]
+       },
+       {
+        "id": "topping",
+        "name": {
+         "de": "Topping",
+         "en": null,
+         "ar": null
+        },
+        "adds": true,
+        "options": [
+         {
+          "id": "gemuese",
+          "name": {
+           "de": "Gemüse",
+           "en": null,
+           "ar": null
+          },
+          "text": null,
+          "price": null,
+          "allergens": [],
+          "additives": [],
+          "traces": [],
+          "caffeine": null,
+          "offWith": []
+         },
+         {
+          "id": "leber",
+          "name": {
+           "de": "Leber",
+           "en": null,
+           "ar": null
+          },
+          "text": null,
+          "price": 850,
+          "allergens": [
+           "milk"
+          ],
+          "additives": [],
+          "traces": [],
+          "caffeine": null,
+          "offWith": [
+           "leberteller"
+          ]
+         }
+        ]
+       }
+      ],
+      "extras": [],
+      "includes": [],
+      "contains": [],
+      "offWith": []
+     },
+     {
+      "id": "leberteller",
+      "name": {
+       "de": "Leberteller",
+       "en": null,
+       "ar": null
+      },
+      "text": null,
+      "price": 1500,
+      "diet": null,
+      "allergens": [
+       "milk"
+      ],
+      "additives": [],
+      "traces": [],
+      "caffeine": null,
+      "choices": [],
+      "extras": [],
+      "includes": [],
+      "contains": [],
+      "offWith": [
+       "bowl:leber"
+      ]
+     },
+     {
+      "id": "menue",
+      "name": {
+       "de": "Suppenmenü",
+       "en": null,
+       "ar": null
+      },
+      "text": null,
+      "price": 900,
+      "diet": null,
+      "allergens": "parts",
+      "additives": [],
+      "traces": [],
+      "caffeine": null,
+      "choices": [],
+      "extras": [],
+      "includes": [
+       "getraenk"
+      ],
+      "contains": [
+       "linsensuppe"
+      ],
+      "offWith": []
+     }
+    ]
+   },
+   {
+    "id": "suesses-und-getraenke",
+    "name": {
+     "de": "Süßes und Getränke",
+     "en": null,
+     "ar": null
+    },
+    "dishes": [
+     {
+      "id": "mandelkuchen",
+      "name": {
+       "de": "Mandelkuchen",
+       "en": null,
+       "ar": null
+      },
+      "text": null,
+      "price": 550,
+      "diet": null,
+      "allergens": [
+       "almonds",
+       "eggs",
+       "wheat"
+      ],
+      "additives": [],
+      "traces": [
+       "nuts"
+      ],
+      "caffeine": null,
+      "choices": [],
+      "extras": [],
+      "includes": [],
+      "contains": [],
+      "offWith": []
+     },
+     {
+      "id": "cola",
+      "name": {
+       "de": "Cola",
+       "en": null,
+       "ar": null
+      },
+      "text": null,
+      "price": 350,
+      "diet": null,
+      "allergens": [],
+      "additives": [
+       "antioxidant",
+       "colour"
+      ],
+      "traces": [],
+      "caffeine": {
+       "mgPer100ml": 25
+      },
+      "choices": [],
+      "extras": [],
+      "includes": [],
+      "contains": [],
+      "offWith": []
+     },
+     {
+      "id": "wasser",
+      "name": {
+       "de": "Wasser",
+       "en": null,
+       "ar": null
+      },
+      "text": null,
+      "price": 250,
+      "diet": null,
+      "allergens": [],
+      "additives": [],
+      "traces": [],
+      "caffeine": null,
+      "choices": [],
+      "extras": [],
+      "includes": [],
+      "contains": [],
+      "offWith": []
+     }
+    ]
+   }
+  ],
+  "groups": [
+   {
+    "id": "getraenk",
+    "name": {
+     "de": "Getränk",
+     "en": "Drink",
+     "ar": "مشروب"
+    },
+    "max": 1,
+    "dishes": [
+     "cola",
+     "wasser"
+    ]
+   },
+   {
+    "id": "dazu",
+    "name": {
+     "de": "Dazu",
+     "en": null,
+     "ar": null
+    },
+    "max": 2,
+    "dishes": [
+     "wasser",
+     "cola",
+     "mandelkuchen"
+    ]
+   }
+  ]
+ },
+ "declared": {
+  "linsensuppe": [
+   "wheat"
+  ],
+  "bowl": [
+   "wheat",
+   "milk",
+   "sesame"
+  ],
+  "leberteller": [
+   "milk"
+  ],
+  "menue": [
+   "wheat"
+  ],
+  "mandelkuchen": [
+   "wheat",
+   "eggs",
+   "almonds"
+  ],
+  "cola": [],
+  "wasser": []
+ },
+ "cases": [
+  {
+   "at": "",
+   "code": "shape",
+   "set": [
+    [
+     [
+      "more"
+     ],
+     1
+    ]
+   ]
+  },
+  {
+   "at": "version",
+   "code": "shape",
+   "set": [
+    [
+     [
+      "version"
+     ],
+     2
+    ]
+   ]
+  },
+  {
+   "at": "categories",
+   "code": "count",
+   "set": [
+    [
+     [
+      "categories"
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "at": "category",
+   "code": "shape",
+   "set": [
+    [
+     [
+      "categories",
+      0
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "at": "suesses-und-getraenke/dish",
+   "code": "id",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "id"
+     ],
+     "constructor"
+    ]
+   ]
+  },
+  {
+   "at": "speisen/dish",
+   "code": "id",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      2,
+      "id"
+     ],
+     "leber:teller"
+    ]
+   ]
+  },
+  {
+   "at": "linsensuppe",
+   "code": "twice",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      2,
+      "id"
+     ],
+     "linsensuppe"
+    ]
+   ]
+  },
+  {
+   "at": "speisen",
+   "code": "twice",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "id"
+     ],
+     "speisen"
+    ]
+   ]
+  },
+  {
+   "at": "cola/price",
+   "code": "price",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "price"
+     ],
+     3.5
+    ]
+   ]
+  },
+  {
+   "at": "cola/price",
+   "code": "price",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "price"
+     ],
+     0
+    ]
+   ]
+  },
+  {
+   "at": "cola/price",
+   "code": "price",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "price"
+     ],
+     true
+    ]
+   ]
+  },
+  {
+   "at": "cola/price",
+   "code": "price",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "price"
+     ],
+     "350"
+    ]
+   ]
+  },
+  {
+   "at": "cola/price",
+   "code": "price",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "price"
+     ],
+     100000
+    ]
+   ]
+  },
+  {
+   "at": "cola/name/de",
+   "code": "text",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "name",
+      "de"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "at": "cola/name/de",
+   "code": "text",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "name",
+      "de"
+     ],
+     " Cola"
+    ]
+   ]
+  },
+  {
+   "at": "cola/name/de",
+   "code": "text",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "name",
+      "de"
+     ],
+     "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ]
+   ]
+  },
+  {
+   "at": "cola/name/en",
+   "code": "text",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "name",
+      "en"
+     ],
+     "Cola‮"
+    ]
+   ]
+  },
+  {
+   "at": "cola/name/en",
+   "code": "text",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "name",
+      "en"
+     ],
+     "Cola\nZero"
+    ]
+   ]
+  },
+  {
+   "at": "cola/name/ar",
+   "code": "text",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "name",
+      "ar"
+     ],
+     ""
+    ]
+   ]
+  },
+  {
+   "at": "cola/diet",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "diet"
+     ],
+     "halal"
+    ]
+   ]
+  },
+  {
+   "at": "cola/allergens",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "allergens"
+     ],
+     [
+      "nuts"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "cola/allergens",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "allergens"
+     ],
+     [
+      "milk",
+      "eggs"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "cola/allergens",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "allergens"
+     ],
+     [
+      "milk",
+      "milk"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "cola/allergens",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "allergens"
+     ],
+     "parts"
+    ]
+   ]
+  },
+  {
+   "at": "cola/additives",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "additives"
+     ],
+     [
+      "sulphured"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "cola/caffeine",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "caffeine"
+     ],
+     {
+      "mgPer100ml": 0
+     }
+    ]
+   ]
+  },
+  {
+   "at": "cola/allergens",
+   "code": "allergens_unknown",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "allergens"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "at": "menue/allergens",
+   "code": "allergens_unknown",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      0,
+      "allergens"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "at": "bowl/allergens",
+   "code": "allergens_unknown",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      1,
+      "choices",
+      0,
+      "options",
+      0,
+      "allergens"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "at": "bowl:reis/allergens",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      1,
+      "choices",
+      0,
+      "options",
+      0,
+      "allergens"
+     ],
+     [
+      "toString"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "bowl:reis",
+   "code": "twice",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      1,
+      "choices",
+      1,
+      "options",
+      0,
+      "id"
+     ],
+     "reis"
+    ]
+   ]
+  },
+  {
+   "at": "bowl/basis",
+   "code": "count",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      1,
+      "choices",
+      0,
+      "options"
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "at": "bowl",
+   "code": "no_price",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      1,
+      "choices",
+      0,
+      "options",
+      0,
+      "price"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "at": "bowl/choices",
+   "code": "twice",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      1,
+      "choices",
+      0,
+      "id"
+     ],
+     "topping"
+    ]
+   ]
+  },
+  {
+   "at": "dazu",
+   "code": "max",
+   "set": [
+    [
+     [
+      "groups",
+      1,
+      "max"
+     ],
+     4
+    ]
+   ]
+  },
+  {
+   "at": "dazu",
+   "code": "twice",
+   "set": [
+    [
+     [
+      "groups",
+      1,
+      "dishes"
+     ],
+     [
+      "wasser",
+      "wasser"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "dazu/bowl",
+   "code": "not_offered",
+   "set": [
+    [
+     [
+      "groups",
+      1,
+      "dishes"
+     ],
+     [
+      "wasser",
+      "bowl"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "dazu/fort",
+   "code": "not_offered",
+   "set": [
+    [
+     [
+      "groups",
+      1,
+      "dishes"
+     ],
+     [
+      "wasser",
+      "fort"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "leberteller/extras/fort",
+   "code": "unknown",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      2,
+      "extras"
+     ],
+     [
+      "fort"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "getraenk",
+   "code": "two_uses",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      0,
+      "extras"
+     ],
+     [
+      "getraenk",
+      "dazu"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "dazu",
+   "code": "unused",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      0,
+      "extras"
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "at": "leberteller/offWith/bowl:fort",
+   "code": "unknown",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      2,
+      "offWith"
+     ],
+     [
+      "bowl:fort"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "leberteller/offWith/leberteller",
+   "code": "unknown",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      2,
+      "offWith"
+     ],
+     [
+      "leberteller"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "menue/contains/fort",
+   "code": "unknown",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      3,
+      "contains"
+     ],
+     [
+      "fort"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "linsensuppe",
+   "code": "circle",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      0,
+      "contains"
+     ],
+     [
+      "menue"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "linsensuppe",
+   "code": "too_much",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      0,
+      "name",
+      "de"
+     ],
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      0,
+      "name",
+      "de"
+     ],
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    ],
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "name",
+      "de"
+     ],
+     "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    ],
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      2,
+      "name",
+      "de"
+     ],
+     "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    ],
+    [
+     [
+      "groups",
+      1,
+      "max"
+     ],
+     3
+    ]
+   ]
+  },
+  {
+   "at": "cola/caffeine",
+   "code": "caffeine",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "caffeine"
+     ],
+     {
+      "mgPer100ml": null
+     }
+    ]
+   ]
+  },
+  {
+   "at": "cola/caffeine",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      1,
+      "dishes",
+      1,
+      "caffeine"
+     ],
+     {
+      "mgPer100ml": 15
+     }
+    ]
+   ]
+  },
+  {
+   "at": "bowl:reis/caffeine",
+   "code": "caffeine",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      1,
+      "choices",
+      0,
+      "options",
+      0,
+      "caffeine"
+     ],
+     {
+      "mgPer100ml": null
+     }
+    ]
+   ]
+  },
+  {
+   "at": "bowl:reis/additives",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      1,
+      "choices",
+      0,
+      "options",
+      0,
+      "additives"
+     ],
+     [
+      "salt"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "bowl:reis/traces",
+   "code": "declaration",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      1,
+      "choices",
+      0,
+      "options",
+      0,
+      "traces"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "at": "menue/contains/bowl",
+   "code": "part_has_choices",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      3,
+      "contains"
+     ],
+     [
+      "bowl"
+     ]
+    ]
+   ]
+  },
+  {
+   "at": "linsensuppe/contains/menue",
+   "code": "part_has_choices",
+   "set": [
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      3,
+      "contains"
+     ],
+     [
+      "wasser"
+     ]
+    ],
+    [
+     [
+      "categories",
+      0,
+      "dishes",
+      0,
+      "contains"
+     ],
+     [
+      "menue"
+     ]
+    ]
+   ]
+  }
+ ]
+}
