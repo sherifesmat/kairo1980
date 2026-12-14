@@ -94,8 +94,10 @@ async function exchanges(t) {
   await post('menu applied', 'menu', { commandId: id(7), expectedState: menu.state, value: mine });
   await post('menu changed meanwhile', 'menu', { commandId: id(8), expectedState: menu.state, value: mine });
   const sent = (await post('menu look after', 'menu/look', { commandId: id(7) })).look;
-  find(mine, 'cola').allergens = null;
-  await post('menu with an open question', 'menu', { commandId: id(9), expectedState: sent.state, value: mine });
+  // A copy: what was asked before is written down as it was asked.
+  const asking = structuredClone(mine);
+  find(asking, 'cola').allergens = null;
+  await post('menu with an open question', 'menu', { commandId: id(9), expectedState: sent.state, value: asking });
   return out;
 }
 

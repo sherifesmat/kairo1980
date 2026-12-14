@@ -1968,7 +1968,7 @@
         "text": null,
         "price": 380,
         "diet": null,
-        "allergens": null,
+        "allergens": [],
         "additives": [
          "antioxidant",
          "colour"
@@ -2726,7 +2726,7 @@
         "text": null,
         "price": 380,
         "diet": null,
-        "allergens": null,
+        "allergens": [],
         "additives": [
          "antioxidant",
          "colour"
