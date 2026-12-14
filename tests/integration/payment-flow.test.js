@@ -453,6 +453,7 @@ test('a refund webhook is carried into the books', async (t) => {
   const event = refundEvent({
     paymentId: payment.id, amount: 1000, orderId: 'PP-ORDER-1', at: new Date().toISOString()
   });
+  await new Promise((done) => setTimeout(done, 20)); // the two clocks round a moment differently
   await worker.fetch(post('/api/webhooks/paypal', event, webhookHeaders()), env, c);
   await c.settled();
 

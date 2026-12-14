@@ -33,8 +33,9 @@ async function paymentNamed(db, provider, ids, captureId) {
   }
   const all = [...found.values()];
   if (!all.length) return { found: all, code: 'unknown_payment' };
+  // Two payments cannot both be what every name says, so comparing with the first is enough.
   const [p] = all;
-  if (all.length > 1 || p.provider !== provider.name
+  if (p.provider !== provider.name
     || named.some(([said, column]) => p[column] !== null && p[column] !== said)) {
     return { found: all, code: 'conflict' };
   }

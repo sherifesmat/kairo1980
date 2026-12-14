@@ -83,7 +83,7 @@ async function exchanges(t) {
   const report = await call('/api/reports/orders?from=2026-11-27&to=2026-11-27', { headers: { Authorization: `Bearer ${REPORT}` } });
   const order = report.answer.orders.find((o) => o.id === 'o-1');
   out.push({ name: 'refunds in the orders report', path: '/api/reports/orders', request: null, status: report.status,
-    answer: { money: { refunded: order.money.refunded }, refunds: order.refunds, refundNews: report.answer.refundNews } });
+    answer: { readAt: report.answer.readAt, money: { refunded: order.money.refunded }, refunds: order.refunds, refundNews: report.answer.refundNews } });
   return out;
 }
 

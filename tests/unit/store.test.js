@@ -168,9 +168,10 @@ test('the same provider event is only ever recorded once', async () => {
   assert.equal(results.length, 1);
 });
 
+const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 second')";
 const refund = (db, payment, id, amount) => db._raw.prepare(
   `INSERT INTO payment_refunds (key, payment_id, provider, provider_refund_id, amount, currency, at, recorded_at)
-   VALUES (?, ?, 'paypal', ?, ?, 'EUR', '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:01.000Z')`
+   VALUES (?, ?, 'paypal', ?, ?, 'EUR', ${NOW}, ${NOW})`
 ).run(crypto.randomUUID(), payment, id, amount);
 
 test('a partial refund leaves the payment partly settled, a full one closes it', async () => {
