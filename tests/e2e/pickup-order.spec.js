@@ -106,7 +106,17 @@ async function closedSlot(page) {
 }
 
 async function addExtras(page) {
-  for (const x of EXTRAS) await addItem(page, x.id, x.qty);
+  for (const x of EXTRAS) {
+    const choose = page.locator(`.mitem[data-item="${x.id}"] [data-act="choose"]`);
+    if (!await choose.count()) { await addItem(page, x.id, x.qty); continue; }
+    // A snack offered with a dip opens the chooser: taken plain, as many as asked.
+    await choose.scrollIntoViewIfNeeded();
+    await choose.click();
+    const dialog = page.locator('.chooser');
+    for (let i = 1; i < x.qty; i++) await dialog.locator('[data-act="chooser-inc"]').click();
+    await dialog.locator('[data-act="chooser-add"]').click();
+    await expect(dialog).toBeHidden();
+  }
 }
 
 async function addHawawshyWithFries(page) {
