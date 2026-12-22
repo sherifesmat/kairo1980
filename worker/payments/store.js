@@ -9,7 +9,7 @@
    told the payment is already captured rather than capturing it twice. */
 
 import { menuStands } from '../pricing.js';
-import { candidatesFor, takeStatements } from './late-refunds.js';
+import { takeStatements, takeWaiting } from './late-refunds.js';
 
 const TERMINAL = ['captured', 'refunded', 'partially_refunded', 'cancelled'];
 
@@ -145,14 +145,14 @@ export async function settle(db, id, status, fields = {}) {
       WHERE id = ?1 AND status IN (${placeholders || "''"})${alone}`
   ).bind(...binds, ...from);
   // A capture takes the refunds that were waiting for it in the same batch: there is never a
-  // moment with the capture written and its refund not (round 62 B.3).
-  const waiting = status === 'captured'
-    ? await candidatesFor(db, before.provider, fields.captureId ?? before.capture_id) : [];
-  const [result] = waiting.length
-    ? await db.batch([update, ...takeStatements(db, id, waiting)])
+  // moment with the capture written and its refund not (round 62 B.3). The batch reads the
+  // candidates itself, so one kept just before it is taken too (round 63, P4-63-01).
+  const [result] = status === 'captured'
+    ? await db.batch([update, ...takeStatements(db, id)])
     : [await update.run()];
 
   const changed = (result.meta?.changes || 0) > 0;
+  if (changed && status === 'captured') await takeWaiting(db, id);
   if (changed) {
     await logEvent(db, {
       paymentId: id,
@@ -180,9 +180,10 @@ export async function proveCapture(db, id, captureId, providerCapturedAt) {
     `UPDATE payments SET provider_captured_at = ?3
       WHERE id = ?1 AND capture_id = ?2 AND provider_captured_at IS NULL`
   ).bind(id, captureId, providerCapturedAt);
-  const waiting = await candidatesFor(db, before.provider, captureId);
-  const [result] = await db.batch([prove, ...takeStatements(db, id, waiting)]);
-  return (result.meta?.changes || 0) > 0;
+  const [result] = await db.batch([prove, ...takeStatements(db, id)]);
+  const proven = (result.meta?.changes || 0) > 0;
+  if (proven) await takeWaiting(db, id);
+  return proven;
 }
 
 /** Insert an event. A duplicate event_key is the point of the table, not a

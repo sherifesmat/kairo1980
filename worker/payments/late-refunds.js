@@ -23,71 +23,109 @@ export function provenCaptureTime(capture) {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
-/** Keep a verified completed refund that cannot be taken yet. Its own figures only. */
-export function keepCandidate(db, { key, provider, told, ids }) {
-  return db.prepare(
-    `INSERT OR IGNORE INTO refund_candidates (event_key, provider, provider_refund_id, capture_id, payment_id,
-       provider_order_id, amount, currency, at, recorded_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'EUR', ?8, ${DB_NOW})`
-  ).bind(key, provider, told.refundId, told.captureId, ids.paymentId ?? null, ids.providerOrderId ?? null,
-    told.amount, told.at).run();
-}
-
 /** Whether a refund `told` has everything a candidate needs. */
 export const candidateWorthy = (told) => !told.reversal && told.completed && !!told.refundId
   && !!told.captureId && Number.isInteger(told.amount) && told.amount > 0 && told.currency === 'EUR' && !!told.at;
 
+/** Keep a verified completed refund that cannot be taken yet, its own figures only: for the
+ *  payment `paymentId` only while that refund is not in the ledger and the payment cannot
+ *  take it now. A statement, so it runs in the same batch as the attempt to take it
+ *  (round 63, P4-63-01): a capture committed after that batch sees it, one committed before
+ *  it was seen by the attempt. With no payment (`unknown_payment`), kept unconditionally. */
+export function keepStatement(db, { key, provider, told, ids }, paymentId = null) {
+  const columns = `(event_key, provider, provider_refund_id, capture_id, payment_id, provider_order_id, amount, currency, at, recorded_at)`;
+  const values = `?1, ?2, ?3, ?4, ?5, ?6, ?7, 'EUR', ?8, ${DB_NOW}`;
+  const binds = [key, provider, told.refundId, told.captureId, ids.paymentId ?? null, ids.providerOrderId ?? null,
+    told.amount, told.at];
+  if (paymentId === null) {
+    return db.prepare(`INSERT OR IGNORE INTO refund_candidates ${columns} VALUES (${values})`).bind(...binds);
+  }
+  return db.prepare(
+    `INSERT OR IGNORE INTO refund_candidates ${columns}
+     SELECT ${values} FROM payments p
+      WHERE p.id = ?9
+        AND NOT EXISTS (SELECT 1 FROM payment_refunds r WHERE r.provider = ?2 AND r.provider_refund_id = ?3)
+        AND (p.captured_at IS NULL OR p.capture_id IS NULL
+             OR (?8 < ${CAPTURED_FOR_REFUNDS} AND p.provider_captured_at IS NULL))`
+  ).bind(...binds, paymentId);
+}
+
+/** How many statement groups one batch carries to take waiting refunds. Each group takes the
+ *  oldest candidate that fits at that moment; `takeWaiting` runs again while any is left. */
+export const SLOTS = 8;
+
 /**
- * The statements that take a payment's waiting refunds, oldest first, and explain the problems
- * they were. To be run in one batch after the statement that writes or proves its capture.
- * `keys` are fresh refund keys, one per candidate that may be taken (read just before).
+ * The statements that take a payment's waiting refunds, oldest first, and resolve exactly the
+ * problems each of them was. Run in the same batch after the statement that writes or proves
+ * the capture. They read the candidates inside the batch, never a list read before it, so a
+ * candidate committed just before the batch is taken by it (round 63, P4-63-01).
  */
-export function takeStatements(db, paymentId, candidates) {
+export function takeStatements(db, paymentId, slots = SLOTS) {
   const out = [];
-  for (const c of candidates) {
+  for (let i = 0; i < slots; i++) {
+    const key = crypto.randomUUID();
     out.push(db.prepare(
       `INSERT INTO payment_refunds (key, payment_id, provider, provider_refund_id, amount, currency, at, recorded_at)
        SELECT ?1, p.id, p.provider, c.provider_refund_id, c.amount, 'EUR', c.at, ${DB_NOW}
-         FROM refund_candidates c JOIN payments p ON p.id = ?2
-        WHERE c.event_key = ?3 AND c.provider_refund_id = ?4
-          AND c.provider = p.provider AND c.capture_id = p.capture_id AND p.currency = 'EUR'
+         FROM payments p JOIN refund_candidates c ON c.provider = p.provider AND c.capture_id = p.capture_id
+        WHERE p.id = ?2 AND p.currency = 'EUR'
           AND (c.payment_id IS NULL OR c.payment_id = p.id)
           AND (c.provider_order_id IS NULL OR c.provider_order_id = p.provider_order_id)
           AND p.status IN ('captured', 'partially_refunded') AND p.refunded_amount + c.amount <= p.amount
           AND c.at >= ${CAPTURED_FOR_REFUNDS} AND c.at <= ${DB_NOW}
-          AND NOT EXISTS (SELECT 1 FROM payment_refunds r WHERE r.provider = c.provider AND r.provider_refund_id = c.provider_refund_id)`
-    ).bind(c.newKey, paymentId, c.event_key, c.provider_refund_id));
+          AND NOT EXISTS (SELECT 1 FROM payment_refunds r WHERE r.provider = c.provider AND r.provider_refund_id = c.provider_refund_id)
+        ORDER BY c.at, c.event_key LIMIT 1`
+    ).bind(key, paymentId));
     out.push(db.prepare(
       `INSERT INTO payment_events (payment_id, provider, event_key, event_type, source, status_to, amount, payload, created_at)
-       SELECT p.id, p.provider, ?1, 'payment.' || p.status, 'webhook', p.status, r.amount, ?2, r.recorded_at
+       SELECT p.id, p.provider, r.provider || ':refund:' || r.provider_refund_id, 'payment.' || p.status, 'webhook',
+              p.status, r.amount, json_object('late', 1), r.recorded_at
          FROM payment_refunds r JOIN payments p ON p.id = r.payment_id
-        WHERE r.key = ?3 AND NOT EXISTS (SELECT 1 FROM payment_events e WHERE e.event_key = ?1)`
-    ).bind(`${c.provider}:refund:${c.provider_refund_id}`, JSON.stringify({ event: c.event_key, late: true }), c.newKey));
+        WHERE r.key = ?1
+          AND NOT EXISTS (SELECT 1 FROM payment_events e WHERE e.event_key = r.provider || ':refund:' || r.provider_refund_id)`
+    ).bind(key));
+    out.push(resolveStatement(db, key));
   }
-  // Exactly the problem each taken candidate was: the same message, the same payment, the same
-  // refund, amount and time. Nothing else on the payment is explained by it.
-  out.push(db.prepare(
-    `INSERT OR IGNORE INTO refund_problem_resolutions (event_key, code, payment_id, refund_key, resolved_at)
-     SELECT x.event_key, x.code, x.payment_id, r.key, ${DB_NOW}
-       FROM payment_refund_problems x
-       JOIN refund_candidates c ON c.event_key = x.event_key AND c.provider = x.provider
-                               AND c.provider_refund_id = x.provider_refund_id
-       JOIN payment_refunds r ON r.provider = c.provider AND r.provider_refund_id = c.provider_refund_id
-                             AND r.payment_id = x.payment_id AND r.amount = c.amount AND r.at = c.at
-      WHERE x.payment_id = ?1 AND x.code = 'bad_refund'`
-  ).bind(paymentId));
   return out;
 }
 
-/** The candidates that could belong to a payment whose capture is `captureId`, oldest first. */
-export async function candidatesFor(db, provider, captureId) {
-  if (!captureId) return [];
-  const { results } = await db.prepare(
-    `SELECT event_key, provider, provider_refund_id FROM refund_candidates
-      WHERE provider = ?1 AND capture_id = ?2
-        AND NOT EXISTS (SELECT 1 FROM payment_refunds r WHERE r.provider = refund_candidates.provider
-                          AND r.provider_refund_id = refund_candidates.provider_refund_id)
-      ORDER BY at, event_key`
-  ).bind(provider, captureId).all();
-  return results.map((c) => ({ ...c, newKey: crypto.randomUUID() }));
+/** Exactly the problems the refund just written as `refundKey` was: the same message, the same
+ *  refund, and a candidate whose every figure and identity agrees with the ledger row and the
+ *  payment it went to. A problem of another payment, or one whose candidate disagrees, stays. */
+export function resolveStatement(db, refundKey) {
+  return db.prepare(
+    `INSERT OR IGNORE INTO refund_problem_resolutions (event_key, code, payment_id, refund_key, resolved_at)
+     SELECT x.event_key, x.code, p.id, r.key, ${DB_NOW}
+       FROM payment_refunds r
+       JOIN payments p ON p.id = r.payment_id
+       JOIN refund_candidates c ON c.provider = r.provider AND c.provider_refund_id = r.provider_refund_id
+                               AND c.amount = r.amount AND c.at = r.at AND c.capture_id = p.capture_id
+                               AND (c.payment_id IS NULL OR c.payment_id = p.id)
+                               AND (c.provider_order_id IS NULL OR c.provider_order_id = p.provider_order_id)
+       JOIN payment_refund_problems x ON x.event_key = c.event_key AND x.provider = c.provider
+                                     AND x.provider_refund_id = c.provider_refund_id
+                                     AND (x.payment_id IS NULL OR x.payment_id = p.id)
+      WHERE r.key = ?1 AND x.code IN ('unknown_payment', 'not_captured', 'bad_refund')`
+  ).bind(refundKey);
+}
+
+/** Whether any candidate of this payment's capture could still be taken now. */
+export async function anyWaiting(db, paymentId) {
+  const row = await db.prepare(
+    `SELECT EXISTS (SELECT 1 FROM payments p JOIN refund_candidates c ON c.provider = p.provider AND c.capture_id = p.capture_id
+       WHERE p.id = ?1 AND (c.payment_id IS NULL OR c.payment_id = p.id)
+         AND (c.provider_order_id IS NULL OR c.provider_order_id = p.provider_order_id)
+         AND p.status IN ('captured', 'partially_refunded') AND p.refunded_amount + c.amount <= p.amount
+         AND c.at >= ${CAPTURED_FOR_REFUNDS} AND c.at <= ${DB_NOW}
+         AND NOT EXISTS (SELECT 1 FROM payment_refunds r WHERE r.provider = c.provider AND r.provider_refund_id = c.provider_refund_id)) AS n`
+  ).bind(paymentId).first();
+  return !!row?.n;
+}
+
+/** Take what is still waiting after a batch that wrote or proved a capture, before anybody is
+ *  told the payment is paid. Bounded; each pass takes at least one or stops. */
+export async function takeWaiting(db, paymentId) {
+  for (let pass = 0; pass < 20 && await anyWaiting(db, paymentId); pass++) {
+    await db.batch(takeStatements(db, paymentId));
+  }
 }

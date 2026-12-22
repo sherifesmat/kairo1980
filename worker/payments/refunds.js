@@ -12,7 +12,7 @@
 
 import { DB_NOW } from '../admin/fulfilment.js';
 import { get, getByCapture, getByProviderOrder } from './store.js';
-import { CAPTURED_FOR_REFUNDS, keepCandidate, candidateWorthy } from './late-refunds.js';
+import { CAPTURED_FOR_REFUNDS, keepStatement, candidateWorthy, resolveStatement } from './late-refunds.js';
 
 /* When the payment was captured, as far as a refund is concerned: the provider's proof where
    there is one, else when this site wrote it down (round 62 B.3; trigger of migration 0015). */
@@ -48,25 +48,26 @@ async function paymentNamed(db, provider, ids, captureId) {
 export async function recordRefund(env, provider, event) {
   const told = provider.refundIn(event);
   const key = `${provider.name}:${event.id}`;
-  const { found, code: unsure } = await paymentNamed(env.DB, provider, provider.identifyEvent(event), told.captureId);
-  const payment = found[0];
   const ids = provider.identifyEvent(event);
-  // Its own figures, kept before the provider is answered, for a capture written later or
-  // proven later to take (round 62 B.3). Never for a payment named two ways.
-  const keep = async () => {
-    if (candidateWorthy(told) && unsure !== 'conflict') {
-      await keepCandidate(env.DB, { key, provider: provider.name, told, ids: found.length === 1
-        ? { paymentId: found[0].id, providerOrderId: found[0].provider_order_id ?? ids.providerOrderId } : ids });
-    }
-  };
+  const { found, code: unsure } = await paymentNamed(env.DB, provider, ids, told.captureId);
+  const payment = found[0];
+  const worthy = candidateWorthy(told) && unsure !== 'conflict';
+  const said = { key, provider: provider.name, refundId: told.refundId };
   const note = async (code) => {
-    for (const p of found.length ? found : [null]) {
-      await noteProblem(env.DB, { key, code, provider: provider.name, refundId: told.refundId, paymentId: p?.id ?? null });
-    }
+    console.error('refund not taken', code, key);
+    await env.DB.batch((found.length ? found : [null]).map((p) => problem(env.DB, { ...said, code, paymentId: p?.id ?? null })));
   };
 
-  // Kept, and asked for again: the payment, or its capture, may still be on its way here.
-  if (unsure === 'unknown_payment') { await keep(); await note(unsure); return false; }
+  // Kept, and asked for again: the payment, or its capture, may still be on its way here. The
+  // candidate and its problem are written together, so a capture never sees one without the other.
+  if (unsure === 'unknown_payment') {
+    console.error('refund not taken', unsure, key);
+    await env.DB.batch([
+      ...(worthy ? [keepStatement(env.DB, { key, provider: provider.name, told, ids })] : []),
+      ...found.concat(found.length ? [] : [null]).map((p) => problem(env.DB, { ...said, code: unsure, paymentId: p?.id ?? null }))
+    ]);
+    return false;
+  }
   if (unsure === 'conflict') { await note(unsure); return true; }
   if (told.reversal) { await note('reversed'); return true; }
   if (!told.completed) { await note('not_completed'); return true; }
@@ -75,6 +76,24 @@ export async function recordRefund(env, provider, event) {
     return true;
   }
 
+  /* One batch, one transaction (round 63, P4-63-01): the attempt to take the refund, and, only
+     where it was not taken, the candidate and the one problem that says why, each decided from
+     the payment as it stands inside this batch. A capture or proof committed before it is seen
+     by the attempt; one committed after it finds the candidate and resolves its problem. */
+  const id = { paymentId: payment.id, providerOrderId: payment.provider_order_id ?? ids.providerOrderId };
+  const refundKey = crypto.randomUUID();
+  const at = told.at;
+  const TAKEN = `EXISTS (SELECT 1 FROM payment_refunds r WHERE r.provider = ?3 AND r.provider_refund_id = ?8)`;
+  const CAPTURED_HERE = `p.captured_at IS NOT NULL AND p.capture_id IS NOT NULL`;
+  const why = [
+    ['not_captured', `NOT ${TAKEN} AND NOT (${CAPTURED_HERE})`],
+    ['bad_refund', `NOT ${TAKEN} AND ${CAPTURED_HERE} AND ?7 < ${CAPTURED}`],
+    ['not_yet', `NOT ${TAKEN} AND ${CAPTURED_HERE} AND ?7 >= ${CAPTURED} AND ?7 > ${DB_NOW}`],
+    ['too_much', `NOT ${TAKEN} AND ${CAPTURED_HERE} AND ?7 >= ${CAPTURED} AND ?7 <= ${DB_NOW}`],
+    // Written down already, but not as this message says it: another payment, amount or time.
+    ['conflict', `EXISTS (SELECT 1 FROM payment_refunds r WHERE r.provider = ?3 AND r.provider_refund_id = ?8
+                    AND (r.payment_id <> p.id OR r.amount <> ?6 OR r.at <> ?7))`]
+  ];
   const results = await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO payment_refunds (key, payment_id, provider, provider_refund_id, amount, currency, at, recorded_at)
@@ -84,7 +103,7 @@ export async function recordRefund(env, provider, event) {
           AND p.status IN ('captured', 'partially_refunded') AND p.refunded_amount + ?4 <= p.amount
           AND ?5 >= ${CAPTURED} AND ?5 <= ${DB_NOW}
           AND NOT EXISTS (SELECT 1 FROM payment_refunds r WHERE r.provider = ?6 AND r.provider_refund_id = ?3)`
-    ).bind(crypto.randomUUID(), payment.id, told.refundId, told.amount, told.at, provider.name, told.captureId),
+    ).bind(refundKey, payment.id, told.refundId, told.amount, at, provider.name, told.captureId),
     // The ledger's own log line for the change of status, once per refund.
     env.DB.prepare(
       `INSERT INTO payment_events (payment_id, provider, event_key, event_type, source, status_to, amount, payload, created_at)
@@ -93,58 +112,66 @@ export async function recordRefund(env, provider, event) {
         WHERE r.provider = ?3 AND r.provider_refund_id = ?4
           AND NOT EXISTS (SELECT 1 FROM payment_events e WHERE e.event_key = ?1)`
     ).bind(`${provider.name}:refund:${told.refundId}`, JSON.stringify({ event: event.id }), provider.name, told.refundId),
+    // Taken now: the problems an earlier telling of this same refund left, where its candidate
+    // agrees in every figure and identity (a message asked for again after a 503).
+    resolveStatement(env.DB, refundKey),
+    ...(worthy ? [keepStatement(env.DB, { key, provider: provider.name, told, ids: id }, payment.id)] : []),
+    ...why.map(([code, when]) => env.DB.prepare(
+      `INSERT INTO payment_refund_problems (event_key, payment_id, provider, provider_refund_id, code, recorded_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ${DB_NOW} FROM payments p
+        WHERE p.id = ?2 AND (${when})
+          AND NOT EXISTS (SELECT 1 FROM payment_refund_problems WHERE event_key = ?1 AND code = ?5 AND payment_id IS ?2)`
+    ).bind(key, payment.id, provider.name, String(told.refundId).slice(0, 64), code, told.amount, at, told.refundId)),
     env.DB.prepare(
       `SELECT r.payment_id, r.amount, r.at, p.status, p.captured_at, p.capture_id, p.provider_captured_at,
               ?4 < ${CAPTURED} AS before_capture, ?4 > ${DB_NOW} AS ahead
          FROM payments p LEFT JOIN payment_refunds r ON r.provider = ?2 AND r.provider_refund_id = ?3
         WHERE p.id = ?1`
-    ).bind(payment.id, provider.name, told.refundId, told.at)
+    ).bind(payment.id, provider.name, told.refundId, at)
   ]);
-  const row = results[2].results[0];
+  const row = results[results.length - 1].results[0];
 
   if (row.payment_id !== null) {
     const same = row.payment_id === payment.id && row.amount === told.amount && row.at === told.at;
-    if (!same) await note('conflict');
+    if (!same) console.error('refund not taken', 'conflict', key);
     return true;
   }
+  console.error('refund not taken', key);
+  // The capture's own message may still be on its way: then this one is wanted again.
   if (!row.captured_at || row.capture_id === null) {
-    await keep();
-    await note('not_captured');
-    // The capture's own message may still be on its way: then this one is wanted again.
     return !['created', 'approved', 'pending', 'captured'].includes(row.status);
   }
-  // Before the capture as this site wrote it, with no proof of the provider's own time: kept,
-  // so a later proof of that capture can take it. Before a proven time it never can.
-  if (row.before_capture) {
-    if (row.provider_captured_at === null) await keep();
-    await note('bad_refund');
-    return true;
-  }
+  // Before the capture: kept if no proof yet, so a later proof of that capture can take it.
+  if (row.before_capture) return true;
   // Ahead of our clock: a moment from now it is not, and a year from now it never was.
-  if (row.ahead) { await note('not_yet'); return false; }
-  await note('too_much');
+  if (row.ahead) return false;
   return true;
 }
 
-async function noteProblem(db, { key, code, provider, refundId, paymentId }) {
-  console.error('refund not taken', code, key);
-  await db.prepare(
+/** One problem with a refund message, for one named payment (or none), written once. */
+function problem(db, { key, code, provider, refundId, paymentId }) {
+  return db.prepare(
     `INSERT INTO payment_refund_problems (event_key, payment_id, provider, provider_refund_id, code, recorded_at)
      SELECT ?1, ?2, ?3, ?4, ?5, ${DB_NOW}
       WHERE NOT EXISTS (SELECT 1 FROM payment_refund_problems
                          WHERE event_key = ?1 AND code = ?5 AND payment_id IS ?2)`
-  ).bind(key, paymentId, provider, refundId ? String(refundId).slice(0, 64) : null, code).run();
+  ).bind(key, paymentId, provider, refundId ? String(refundId).slice(0, 64) : null, code);
 }
 
 /** What the books are told, per payment `p`: each refund, oldest first. */
 export const REFUNDS_JSON = `(SELECT json_group_array(json_object('key', r.key, 'amount', r.amount, 'at', r.at))
   FROM (SELECT key, amount, at FROM payment_refunds WHERE payment_id = p.id ORDER BY at, key) r)`;
 
-/* A message that came too early says nothing any more once its refund is written down. */
-const EXPLAINED = `((x.code IN ('unknown_payment', 'not_captured', 'not_completed', 'not_yet') AND EXISTS (
-      SELECT 1 FROM payment_refunds r WHERE r.provider = x.provider AND r.provider_refund_id = x.provider_refund_id))
+/* A message that came too early says nothing any more once that same refund is written down
+   for that same payment: a pending or future-dated observation of a refund later proven on the
+   payment it named. A refund id alone explains nothing, above all not another payment's
+   problem (round 63, P4-63-02). Everything else needs its own exact resolution: a candidate
+   that agreed with the ledger row in every figure and identity (late-refunds.js). */
+const EXPLAINED = `((x.code IN ('not_completed', 'not_yet') AND x.payment_id IS NOT NULL AND EXISTS (
+      SELECT 1 FROM payment_refunds r WHERE r.provider = x.provider AND r.provider_refund_id = x.provider_refund_id
+        AND r.payment_id = x.payment_id))
   OR EXISTS (SELECT 1 FROM refund_problem_resolutions z
-      WHERE z.event_key = x.event_key AND z.code = x.code AND z.payment_id = x.payment_id))`;
+      WHERE z.event_key = x.event_key AND z.code = x.code AND z.payment_id = COALESCE(x.payment_id, z.payment_id)))`;
 
 /** Whether those are all of it: they add up to what the payment says went back, and nothing the
  *  provider said about this payment is still unexplained. A refund that was first told too early

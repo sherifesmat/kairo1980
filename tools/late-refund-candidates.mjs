@@ -50,6 +50,16 @@ console.log(`can be kept from their own verified event: ${keep.length}, cents ${
 for (const k of keep) console.log(`  ${k.code} ${k.event} payment ${k.payment ?? '-'} ${k.amount} ct at ${k.at}`);
 console.log(`left as they are: ${left.length}`);
 for (const l of left) console.log(`  ${l.code} ${l.event}: ${l.why}`);
+// Three separate things (KBOSS PRODUCT round 63, P4-63-01): a candidate repairs nothing by
+// itself; only the ledger rows a capture or a proof actually took, with their exact
+// resolutions, do. What is neither is still a problem, and is counted as one.
+const [taken] = d1(`SELECT COUNT(DISTINCT r.key) AS n, COALESCE(SUM(r.amount), 0) AS cents
+  FROM payment_refunds r WHERE EXISTS (SELECT 1 FROM refund_problem_resolutions z WHERE z.refund_key = r.key)`);
+const [open] = d1(`SELECT COUNT(*) AS n FROM payment_refund_problems x
+  WHERE x.code IN ('bad_refund', 'not_captured', 'unknown_payment')
+    AND NOT EXISTS (SELECT 1 FROM refund_problem_resolutions z WHERE z.event_key = x.event_key AND z.code = x.code)`);
+console.log(`already taken into the ledger by a capture or proof: ${taken.n} refunds, cents ${taken.cents}`);
+console.log(`still unresolved (candidate or not): ${open.n}`);
 if (apply && keep.length) {
   for (const k of keep) d1(k.sql);
   console.log('kept. Each is taken only when its capture is proven (a read of that capture).');

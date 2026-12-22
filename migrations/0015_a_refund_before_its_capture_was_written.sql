@@ -41,11 +41,13 @@ BEGIN SELECT RAISE(ABORT, 'refund_candidates is append-only'); END;
 CREATE TRIGGER refund_candidates_are_never_deleted BEFORE DELETE ON refund_candidates
 BEGIN SELECT RAISE(ABORT, 'refund_candidates is append-only'); END;
 
--- One problem, explained by one refund now written down. Only that problem: not the others of
--- the payment, and not another payment's problem with the same refund id.
+-- One problem, explained by one refund now written down, whose candidate agrees with that ledger
+-- row in every figure and identity. Only that problem: not the others of the payment, and not
+-- another payment's problem with the same refund id. `payment_id` is the payment the refund went
+-- to, also for a problem first told of no known payment (KBOSS PRODUCT round 63, P4-63-02).
 CREATE TABLE refund_problem_resolutions (
   event_key   TEXT NOT NULL,
-  code        TEXT NOT NULL CHECK (code = 'bad_refund'),
+  code        TEXT NOT NULL CHECK (code IN ('bad_refund', 'not_captured', 'unknown_payment')),
   payment_id  TEXT NOT NULL REFERENCES payments (id),
   refund_key  TEXT NOT NULL REFERENCES payment_refunds (key),
   resolved_at TEXT NOT NULL CHECK (strftime('%Y-%m-%dT%H:%M:%fZ', resolved_at) IS resolved_at),

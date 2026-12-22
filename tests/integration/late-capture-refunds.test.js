@@ -166,3 +166,127 @@ test('a candidate, a resolution and the proof are kept for ever', async (t) => {
     assert.throws(() => env.DB._raw.exec(sql), /append-only/);
   }
 });
+
+/* --- interleavings (KBOSS PRODUCT round 63, P4-63-01) -----------------------------------
+   D1 runs one batch at a time. A barrier runs one request's batch at the exact point another
+   request reaches its own: before it, or right after it and before anything else it does. */
+const isCaptureBatch = (statements) => statements.some((s) => /UPDATE payments SET/.test(s.sql)
+  && (/captured_at = \?/.test(s.sql) || /provider_captured_at = \?3/.test(s.sql)));
+const isRefundBatch = (statements) => statements.some((s) => /INSERT INTO payment_refunds/.test(s.sql)
+  && /p\.capture_id = \?7/.test(s.sql));
+function barrier(env, when, which, run) {
+  const real = env.DB.batch;
+  let armed = true;
+  env.DB.batch = async (statements) => {
+    if (!armed || !which(statements)) return real(statements);
+    armed = false;
+    if (when === 'before') { await run(); return real(statements); }
+    const out = await real(statements);
+    await run();
+    return out;
+  };
+}
+const unexplained = (env) => env.DB._raw.prepare(`SELECT code FROM payment_refund_problems x
+  WHERE NOT EXISTS (SELECT 1 FROM refund_problem_resolutions z WHERE z.event_key = x.event_key AND z.code = x.code)`).all();
+
+for (const [name, amount, status] of [['part of it', 650, 'partially_refunded'], ['all of it', 2200, 'refunded']]) {
+  test(`a refund (${name}) kept just before the capture's batch is taken by that batch`, async (t) => {
+    const { env, paypal } = setUp(t, { telegram: true });
+    pay(env);
+    // The capture has read what it needs and is about to write; the refund arrives first.
+    barrier(env, 'before', isCaptureBatch, async () => {
+      assert.equal((await hook(env, soup({ amount }))).status, 503);
+      assert.equal(all(env, 'refund_candidates').length, 1);
+    });
+    assert.equal((await hook(env, captureEvent())).status, 200);
+    assert.deepEqual(payment(env), [status, amount]);
+    assert.deepEqual(unexplained(env), []);
+    assert.equal((await report(env)).refunds.complete, true);
+    // Money already given back is never announced as paid, in part or in full.
+    assert.equal(paypal.calls.filter((c) => c.path.includes('sendMessage')).length, 0);
+    // PayPal sends the refund again after the restart it was asked for: nothing twice.
+    assert.equal((await hook(env, soup({ amount }))).status, 200);
+    assert.deepEqual(payment(env), [status, amount]);
+    assert.equal(all(env, 'payment_refunds').length, 1);
+  });
+}
+
+test('a capture committed right after the refund found it uncaptured takes it, and its problem with it', async (t) => {
+  const { env } = setUp(t);
+  pay(env);
+  barrier(env, 'after', isRefundBatch, async () => {
+    assert.equal((await hook(env, captureEvent())).status, 200);
+  });
+  assert.equal((await hook(env, soup())).status, 503);
+  assert.deepEqual(payment(env), ['partially_refunded', 650]);
+  assert.deepEqual(unexplained(env), []);
+  assert.equal((await report(env)).refunds.complete, true);
+});
+
+test('a proof committed right after the refund was kept takes it and resolves that problem', async (t) => {
+  const { env } = setUp(t);
+  pay(env, { status: 'captured', capture: 'CAP-1' });
+  barrier(env, 'after', isRefundBatch, async () => {
+    assert.equal(await store.proveCapture(env.DB, 'pay-1', 'CAP-1', PROVEN), true);
+  });
+  assert.equal((await hook(env, soup())).status, 200);
+  assert.deepEqual(payment(env), ['partially_refunded', 650]);
+  assert.deepEqual(all(env, 'refund_problem_resolutions').map((z) => z.code), ['bad_refund']);
+  assert.equal((await report(env)).refunds.complete, true);
+});
+
+test('a proof committed just before the refund arrives: the refund is taken directly, no problem', async (t) => {
+  const { env } = setUp(t);
+  pay(env, { status: 'captured', capture: 'CAP-1' });
+  barrier(env, 'before', isRefundBatch, async () => {
+    assert.equal(await store.proveCapture(env.DB, 'pay-1', 'CAP-1', PROVEN), true);
+  });
+  assert.equal((await hook(env, soup())).status, 200);
+  assert.deepEqual([payment(env), all(env, 'payment_refund_problems').length], [['partially_refunded', 650], 0]);
+});
+
+/* --- exact evidence (KBOSS PRODUCT round 63, P4-63-02) ---------------------------------- */
+
+test("another payment's refund with the same id explains nothing here", async (t) => {
+  const { env } = setUp(t);
+  pay(env);                                                       // pay-1, never captured
+  env.DB._raw.prepare(`INSERT INTO payments (id, reference, provider, status, amount, subtotal, refunded_amount, order_type,
+      lines, provider_order_id, capture_id, created_at, updated_at, captured_at)
+    VALUES ('pay-2', 'KAIRO2', 'paypal', 'captured', 2200, 2200, 0, 'pickup', '[]', 'PP-2', 'CAP-2', datetime('now'), ?, ?)`)
+    .run(RECORDED, RECORDED);
+  await hook(env, soup());                                       // not_captured for pay-1, REF-1
+  env.DB._raw.exec(`INSERT INTO payment_refunds (key, payment_id, provider, provider_refund_id, amount, currency, at, recorded_at)
+    VALUES ('${'b'.repeat(36)}', 'pay-2', 'paypal', 'REF-1', 650, 'EUR', '2026-11-27T17:40:00.000Z', '2026-11-27T17:41:00.000Z')`);
+  assert.equal((await report(env)).refunds.complete, false);
+});
+
+test('two messages of one refund that disagree: one is taken, the other stays a problem', async (t) => {
+  const { env } = setUp(t);
+  pay(env);
+  await hook(env, soup());                                       // 650
+  await hook(env, soup({ id: 'WH-R1x', amount: 700 }));          // the same refund, another amount
+  await hook(env, captureEvent());
+  assert.deepEqual(payment(env), ['partially_refunded', 650]);
+  assert.deepEqual(unexplained(env).map((x) => x.code), ['not_captured']);
+  assert.equal((await report(env)).refunds.complete, false);
+});
+
+test('the same refund told twice, the same in every figure, is taken once and explains both', async (t) => {
+  const { env } = setUp(t);
+  pay(env);
+  await hook(env, soup());
+  await hook(env, soup({ id: 'WH-R1b' }));
+  await hook(env, captureEvent());
+  assert.deepEqual(payment(env), ['partially_refunded', 650]);
+  assert.deepEqual(unexplained(env), []);
+  assert.equal((await report(env)).refunds.complete, true);
+});
+
+test('a refund told for a payment nobody knows is not taken by another payment of the capture', async (t) => {
+  const { env } = setUp(t);
+  pay(env);
+  assert.equal((await hook(env, soup({ paymentId: 'pay-unknown' }))).status, 503);
+  await hook(env, captureEvent());
+  assert.deepEqual(payment(env), ['captured', 0]);
+  assert.deepEqual(unexplained(env).map((x) => x.code), ['unknown_payment']);
+});
