@@ -8,7 +8,7 @@
 
    Every expected amount is derived from the prices the page carries and then
    compared with the Worker's own quote; nothing is typed. At the checked-in
-   prices the two baskets are 3280 / 328 / 0 / 2952 and 5680 / 568 / 0 / 5112
+   prices the two baskets are 2300 / 230 / 0 / 2070 and 4600 / 460 / 0 / 4140
    cents — written here only so a reader can check the arithmetic. */
 
 import { test, expect } from '@playwright/test';
@@ -19,9 +19,9 @@ import { signIn, setServiceMode, resetOrderRate, reportedOrders, centsOf, euro, 
 test.describe.configure({ mode: 'serial', timeout: 90000 });
 
 const EXTRAS = [
-  { id: 'mozzarella-sticks-6-stueck', qty: 1, de: 'Mozzarella Sticks (6 Stück)' },
+  { id: 'aegyptisches-brot-1-stueck', qty: 1, de: 'Ägyptisches Brot (1 Stück)' },
   { id: 'zwiebelringe-8-stueck', qty: 2, de: 'Zwiebelringe (8 Stück)' },
-  { id: 'cheddar-jalapenos-5-stueck', qty: 1, de: 'Cheddar Jalapeños (5 Stück)' },
+  { id: 'tahini-dip', qty: 1, de: 'Tahini Dip' },
   { id: 'aegyptischer-reis', qty: 1, de: 'Ägyptischer Reis' }
 ];
 
@@ -106,17 +106,7 @@ async function closedSlot(page) {
 }
 
 async function addExtras(page) {
-  for (const x of EXTRAS) {
-    const choose = page.locator(`.mitem[data-item="${x.id}"] [data-act="choose"]`);
-    if (!await choose.count()) { await addItem(page, x.id, x.qty); continue; }
-    // A snack offered with a dip opens the chooser: taken plain, as many as asked.
-    await choose.scrollIntoViewIfNeeded();
-    await choose.click();
-    const dialog = page.locator('.chooser');
-    for (let i = 1; i < x.qty; i++) await dialog.locator('[data-act="chooser-inc"]').click();
-    await dialog.locator('[data-act="chooser-add"]').click();
-    await expect(dialog).toBeHidden();
-  }
+  for (const x of EXTRAS) await addItem(page, x.id, x.qty);
 }
 
 async function addHawawshyWithFries(page) {

@@ -321,10 +321,12 @@ test('an undeclared dish on its own registers the pending legend entry', async (
   await expect(page.locator('#allergenLegend .legend-item', { hasText: '*' })).toHaveCount(1);
 });
 
-/* Two bought snacks in two sizes (owner, 22 Dec 2026, KBOSS loop MENU_PRICES). */
+/* The four finger foods guests share, in two sizes (owner, 22 Dec 2026, KBOSS loop MENU_PRICES). */
 for (const [dish, small, large, one, two, codes] of [
   ['buffalo-chicken-wings', '6-stueck', '12-stueck', '8,50', '16,00', 'a1,a2'],
-  ['frischkaese-jalapenos', '5-stueck', '10-stueck', '7,50', '14,00', 'a1,c,g']
+  ['frischkaese-jalapenos', '5-stueck', '10-stueck', '7,50', '14,00', 'a1,c,g'],
+  ['mozzarella-sticks-6-stueck', '6-stueck', '12-stueck', '7,00', '13,00', 'a1,g'],
+  ['cheddar-jalapenos-5-stueck', '5-stueck', '10-stueck', '7,50', '14,00', 'a1,c,g']
 ]) {
   test(`${dish} is sold in two sizes, with a dip only if the guest wants one`, async ({ page }) => {
     await page.goto('/?lang=de');
