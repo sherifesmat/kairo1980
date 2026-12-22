@@ -53,7 +53,7 @@ test('a bowl is one dish on the menu, with its toppings priced in its row', asyn
   const bowl = page.locator('.mitem[data-item="kairo-bowl"]');
   await expect(bowl.locator('.mchoice[data-option]')).toHaveCount(6);   // 2 bases, 4 toppings
   // A base has its price; a topping adds to it.
-  await expect(bowl.locator('.mchoice[data-option="nudeln"] .mchoice-price')).toHaveText('9,00 €');
+  await expect(bowl.locator('.mchoice[data-option="nudeln"] .mchoice-price')).toHaveText('7,00 €');
   await expect(bowl.locator('.mchoice[data-option="kebda"] .mchoice-price')).toHaveText('+8,50 €');
   // The old plate section is gone, and nothing on the page still points at it.
   await expect(page.locator('.mitem[data-item="kebda"]')).toHaveCount(0);
@@ -83,7 +83,7 @@ test('topping and extras set the price, and the same bowl twice is one line', as
   await dialog.locator('input[value="hausgemachter-karkadeh-0-5-l"]').check();
   // One drink at most: the other drinks go quiet once one is ticked.
   await expect(dialog.locator('input[value="fritz-kola-0-33-l"]')).toBeDisabled();
-  await expect(dialog.locator('[data-act="chooser-add"]')).toContainText('22,00');   // 17,50 + 4,50
+  await expect(dialog.locator('[data-act="chooser-add"]')).toContainText('20,00');   // 15,50 + 4,50
   await dialog.locator('[data-act="chooser-add"]').click();
   await expect(dialog).toBeHidden();
 
@@ -103,7 +103,7 @@ test('topping and extras set the price, and the same bowl twice is one line', as
   await expect(opts).toHaveText(['Nudeln · Kebda', '+ Hausgemachter Karkadeh (0,5 l)']);
   await expect(lines.first().locator('.cart-line-name')).toContainText(/^KAIRO Bowl/);
   await expect(lines.first().locator('.qty-num')).toHaveText('2');
-  await expect(lines.first().locator('.cart-line-price')).toContainText('44,00');
+  await expect(lines.first().locator('.cart-line-price')).toContainText('40,00');
 });
 
 test('the chooser reads like Lieferando: required and optional, how many, and a quantity', async ({ page }) => {
@@ -122,7 +122,7 @@ test('the chooser reads like Lieferando: required and optional, how many, and a 
   await dialog.locator('[data-act="chooser-inc"]').click();
   await dialog.locator('[data-act="chooser-inc"]').click();
   await expect(dialog.locator('#chooserQty')).toHaveText('3');
-  await expect(dialog.locator('[data-act="chooser-add"]')).toContainText('49,50');   // 3 × 16,50
+  await expect(dialog.locator('[data-act="chooser-add"]')).toContainText('45,00');   // 3 × 15,00
   await dialog.locator('[data-act="chooser-add"]').click();
 
   await openBasket(page);
@@ -134,9 +134,9 @@ test('a Menü costs the same whichever drink is chosen', async ({ page }) => {
   const dialog = await openChooser(page, 'hawawshy-menue');
   await expect(dialog.locator('.chooser-rule')).toContainText('im Preis enthalten');
   await dialog.locator('input[value="hausgemachter-karkadeh-0-5-l"]').check();
-  await expect(dialog.locator('[data-act="chooser-add"]')).toContainText('23,00');
+  await expect(dialog.locator('[data-act="chooser-add"]')).toContainText('24,00');
   await dialog.locator('input[value="mineralwasser-still-0-25-l"]').check();
-  await expect(dialog.locator('[data-act="chooser-add"]')).toContainText('23,00');
+  await expect(dialog.locator('[data-act="chooser-add"]')).toContainText('24,00');
 });
 
 test('the order the restaurant reads names every choice, and the Worker prices it', async ({ page }) => {
@@ -208,10 +208,10 @@ test('each bowl choice shows its own allergens, on the menu and in the chooser',
   // Nudeln with Aubergine is not eating milk, and must be able to read that
   // before ordering (PO-05, MENU_SYNC round 7). An empty mark is a statement
   // — "nothing declarable" — so it is asserted, not skipped.
-  const own = { reis: 'a,g', nudeln: 'a', haehnchen: 'g', aubergine: '', soguk: '', kebda: '' };
+  const own = { reis: 'a1,g', nudeln: 'a1', haehnchen: 'g', aubergine: '', soguk: '', kebda: '' };
   await page.goto('/?lang=de');
   const bowl = page.locator('.mitem[data-item="kairo-bowl"]');
-  await expect(bowl.locator('.mname .mallergen-codes')).toHaveText('a,g');
+  await expect(bowl.locator('.mname .mallergen-codes')).toHaveText('a1,g');
   for (const [option, codes] of Object.entries(own)) {
     await expect(bowl.locator(`.mchoice[data-option="${option}"] .mallergen-codes`)).toHaveText(codes);
   }
@@ -219,8 +219,8 @@ test('each bowl choice shows its own allergens, on the menu and in the chooser',
   const dialog = await openChooser(page, 'kairo-bowl');
   const mark = (value) => dialog.locator('label.chooser-opt', { has: page.locator(`input[value="${value}"]`) })
     .locator('.mallergen-codes');
-  await expect(mark('reis')).toHaveText('a,g');
-  await expect(mark('nudeln')).toHaveText('a');
+  await expect(mark('reis')).toHaveText('a1,g');
+  await expect(mark('nudeln')).toHaveText('a1');
   await expect(mark('haehnchen')).toHaveText('g');
   await expect(mark('aubergine')).toHaveCount(0);
   await expect(mark('tahini-dip')).toHaveText('g,k');          // an extra says its own too
@@ -249,9 +249,9 @@ test('with the basket switched off, the menu still declares every Menü and ever
   await expect(page.locator('body')).toHaveClass(/no-cart/);
   await expect(page.locator('#cartFab, .cart-fab')).toHaveCount(0);
   for (const menu of ['hawawshy-menue', 'kebda-eskandarany-menue', 'soguk-baladi-menue']) {
-    await expect(page.locator(`.mitem[data-item="${menu}"] .mname .mallergen-codes`)).toHaveText('a,g,k');
+    await expect(page.locator(`.mitem[data-item="${menu}"] .mname .mallergen-codes`)).toHaveText('a1,g,k');
   }
-  await expect(page.locator('.mchoice[data-option="reis"] .mallergen-codes')).toHaveText('a,g');
+  await expect(page.locator('.mchoice[data-option="reis"] .mallergen-codes')).toHaveText('a1,g');
 });
 
 test('a part that declares nothing leaves its Menü pending, never "none"', async ({ page }) => {
@@ -271,7 +271,7 @@ test('a part that declares nothing leaves its Menü pending, never "none"', asyn
   await expect(page.locator('.mitem[data-item="hawawshy"]')).not.toHaveAttribute('data-allergens', /./);
   await expect(codes('hawawshy')).toHaveText('*');
   await expect(codes('hawawshy-menue')).toHaveText('*');
-  await expect(codes('kebda-eskandarany-menue')).toHaveText('a,g,k');   // its parts are declared
+  await expect(codes('kebda-eskandarany-menue')).toHaveText('a1,g,k');   // its parts are declared
   await expect(codes('steakhouse-pommes')).toHaveText('');              // explicit empty is none
   await expect(page.locator('#allergenLegend .legend-item', { hasText: '*' })).toHaveCount(1);
 });
@@ -287,16 +287,16 @@ test('the chooser keeps each choice\'s allergens through a language switch, in w
 
   await expect(mark('tahini-dip')).toHaveAttribute('title', 'Allergene: Milch, Sesam');
   await switchTo('EN');
-  await expect(mark('reis')).toHaveText('a,g');
+  await expect(mark('reis')).toHaveText('a1,g');
   await expect(mark('haehnchen')).toHaveText('g');
   await expect(mark('tahini-dip')).toHaveText('g,k');
   await expect(mark('tahini-dip')).toHaveAttribute('title', 'Allergens: milk, sesame');
-  await expect(page.locator('.mchoice[data-option="nudeln"] .mallergen-codes')).toHaveText('a');
+  await expect(page.locator('.mchoice[data-option="nudeln"] .mallergen-codes')).toHaveText('a1');
   await switchTo('العربية');
-  await expect(mark('reis')).toHaveText('a,g');
+  await expect(mark('reis')).toHaveText('a1,g');
   await expect(mark('tahini-dip')).toHaveText('g,k');
   await expect(mark('tahini-dip')).toHaveAttribute('aria-label', /لبن.*سمسم/);
-  await expect(page.locator('.mchoice[data-option="nudeln"] .mallergen-codes')).toHaveText('a');
+  await expect(page.locator('.mchoice[data-option="nudeln"] .mallergen-codes')).toHaveText('a1');
 });
 
 test('an undeclared dish on its own registers the pending legend entry', async ({ page }) => {
@@ -316,7 +316,28 @@ test('an undeclared dish on its own registers the pending legend entry', async (
   await expect(codes('koshary')).toHaveText('*');
   await expect(codes('steakhouse-pommes')).toHaveText('');
   for (const menu of ['hawawshy-menue', 'kebda-eskandarany-menue', 'soguk-baladi-menue']) {
-    await expect(codes(menu)).toHaveText('a,g,k');
+    await expect(codes(menu)).toHaveText('a1,g,k');
   }
   await expect(page.locator('#allergenLegend .legend-item', { hasText: '*' })).toHaveCount(1);
 });
+
+/* The four finger foods guests share, in two sizes (owner, 22 Dec 2026, KBOSS loop MENU_PRICES). */
+for (const [dish, small, large, one, two, codes] of [
+  ['buffalo-chicken-wings', '6-stueck', '12-stueck', '8,50', '16,00', 'a1,a2'],
+  ['frischkaese-jalapenos', '5-stueck', '10-stueck', '7,50', '14,00', 'a1,c,g'],
+  ['mozzarella-sticks-6-stueck', '6-stueck', '12-stueck', '7,00', '13,00', 'a1,g'],
+  ['cheddar-jalapenos-5-stueck', '5-stueck', '10-stueck', '7,50', '14,00', 'a1,c,g']
+]) {
+  test(`${dish} is sold in two sizes, with a dip only if the guest wants one`, async ({ page }) => {
+    await page.goto('/?lang=de');
+    await expect(page.locator(`.mitem[data-item="${dish}"] .mname .mallergen-codes`)).toHaveText(codes);
+    const dialog = await openChooser(page, dish);
+    const add = dialog.locator('[data-act="chooser-add"]');
+    await dialog.locator(`input[value="${small}"]`).check();
+    await expect(add).toContainText(one);
+    await dialog.locator(`input[value="${large}"]`).check();
+    await expect(add).toContainText(two);
+    await dialog.locator('input[value="habanero-sauce"]').check();
+    await expect(add).toContainText(two.replace(/^\d+,\d+$/, (v) => (Number(v.replace(',', '.')) + 2.5).toFixed(2).replace('.', ',')));
+  });
+}

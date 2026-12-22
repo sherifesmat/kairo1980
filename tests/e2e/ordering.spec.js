@@ -476,9 +476,9 @@ test('a Menü shows its allergens on the first load, before any language switch'
   // the guest switched language (MENU_SYNC round 6).
   await page.goto('/');
   const codes = (id) => page.locator(`.mitem[data-item="${id}"] .mallergen-codes`);
-  await expect(codes('hawawshy')).toHaveText('a,g,k');
+  await expect(codes('hawawshy')).toHaveText('a1,g,k');
   for (const menu of ['hawawshy-menue', 'kebda-eskandarany-menue', 'soguk-baladi-menue']) {
-    await expect(codes(menu)).toHaveText('a,g,k');
+    await expect(codes(menu)).toHaveText('a1,g,k');
   }
 });
 

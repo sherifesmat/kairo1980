@@ -312,7 +312,7 @@
   <div class="strip-item">
     <span class="strip-num">02</span>
     <div class="strip-title t" data-de="Handgemacht" data-en="Handmade" data-ar="شغل إيد">Handgemacht</div>
-    <p class="strip-text t" data-de="Keine Fertigprodukte. Saucen frisch, Gemüse von Hand." data-en="No ready-made products. Sauces freshly made, vegetables cut by hand." data-ar="مفيش حاجة جاهزة. الصوصات بتتعمل عندنا، والخضار بيتقطّع بالإيد.">Keine Fertigprodukte. Saucen frisch, Gemüse von Hand.</p>
+    <p class="strip-text t" data-de="Unsere Hauptgerichte und Saucen bereiten wir frisch zu, unser Gemüse schneiden wir von Hand." data-en="We freshly prepare our main dishes and sauces and cut our vegetables by hand." data-ar="أطباقنا الرئيسية والصوصات بنحضّرها طازة، والخضار بيتقطّع بالإيد.">Unsere Hauptgerichte und Saucen bereiten wir frisch zu, unser Gemüse schneiden wir von Hand.</p>
   </div>
   <div class="strip-item">
     <span class="strip-num">03</span>
@@ -420,6 +420,9 @@
       <div data-addon-group="beilagen-bowl" data-max="3" data-de="Passt gut dazu" data-en="Goes well with it" data-ar="يليق معاه">
         <span data-ref="salata-baladi"></span><span data-ref="tahini-dip"></span><span data-ref="habanero-sauce"></span>
       </div>
+      <div data-addon-group="dips" data-max="3" data-de="Hausgemachter Dip dazu" data-en="Add a homemade dip" data-ar="ضيف صوص بيتي">
+        <span data-ref="tahini-dip"></span><span data-ref="habanero-sauce"></span><span data-ref="tomatensauce"></span>
+      </div>
       <div data-addon-group="beilagen-sandwich" data-max="3" data-de="Passt gut dazu" data-en="Goes well with it" data-ar="يليق معاه">
         <span data-ref="steakhouse-pommes"></span><span data-ref="salata-baladi"></span><span data-ref="habanero-sauce"></span>
       </div>
@@ -512,19 +515,19 @@
              it (data-surcharge). Both are set per id at /admin/prices; the
              figures here are the defaults. -->
         <ul class="mchoices" data-group="basis" data-de="Basis" data-en="Base" data-ar="القاعدة">
-          <li class="mchoice" data-option="reis" data-allergens="gluten milk" data-price="9.00"><span class="mchoice-name t" data-de="Ägyptischer Reis" data-en="Ägyptischer Reis" data-ar="رز مصري">Ägyptischer Reis</span> <span class="mchoice-price">9,00 €</span></li>
-          <li class="mchoice" data-option="nudeln" data-allergens="gluten" data-price="9.00"><span class="mchoice-name t" data-de="Nudeln" data-en="Nudeln" data-ar="مكرونة">Nudeln</span> <span class="mchoice-price">9,00 €</span></li>
+          <li class="mchoice" data-option="reis" data-allergens="gluten milk" data-price="8.00"><span class="mchoice-name t" data-de="Ägyptischer Reis" data-en="Ägyptischer Reis" data-ar="رز مصري">Ägyptischer Reis</span> <span class="mchoice-price">8,00 €</span></li>
+          <li class="mchoice" data-option="nudeln" data-allergens="gluten" data-price="7.00"><span class="mchoice-name t" data-de="Nudeln" data-en="Nudeln" data-ar="مكرونة">Nudeln</span> <span class="mchoice-price">7,00 €</span></li>
         </ul>
         <ul class="mchoices" data-group="topping" data-surcharge="1" data-de="Topping" data-en="Topping" data-ar="اللي فوقه">
-          <li class="mchoice" data-option="aubergine" data-allergens="" data-price="5.50">
+          <li class="mchoice" data-option="aubergine" data-allergens="" data-price="6.00">
             <span class="mchoice-name t" data-de="Aubergine" data-en="Aubergine" data-ar="باذنجان">Aubergine</span>
             <span class="mchoice-desc t" data-de="Aromatische Aubergine mit Knoblauch, Peperoni und orientalischen Gewürzen." data-en="Aromatic aubergine with garlic, peppers and oriental spices." data-ar="باذنجان بريحة حلوة بالتوم والشطة والبهارات الشرقية.">Aromatische Aubergine mit Knoblauch, Peperoni und orientalischen Gewürzen.</span>
-            <span class="mchoice-price">+5,50 €</span>
+            <span class="mchoice-price">+6,00 €</span>
           </li>
-          <li class="mchoice" data-option="haehnchen" data-allergens="milk" data-price="7.50">
+          <li class="mchoice" data-option="haehnchen" data-allergens="milk" data-price="7.00">
             <span class="mchoice-name t" data-de="Hähnchen" data-en="Hähnchen" data-ar="فراخ">Hähnchen</span>
             <span class="mchoice-desc t" data-de="Saftiges, orientalisch gewürztes Hähnchen." data-en="Juicy chicken with oriental spices." data-ar="فراخ طرية متبّلة ببهارات شرقية.">Saftiges, orientalisch gewürztes Hähnchen.</span>
-            <span class="mchoice-price">+7,50 €</span>
+            <span class="mchoice-price">+7,00 €</span>
           </li>
           <li class="mchoice" data-option="soguk" data-allergens="" data-price="8.50" data-unavailable-with="soguk-baladi">
             <span class="mchoice-name t" data-de="Soguk Baladi" data-en="Soguk Baladi" data-ar="سجق بلدي">Soguk Baladi</span>
@@ -538,60 +541,60 @@
           </li>
         </ul>
       </div>
-      <div class="mprice"><span class="t" data-de="ab" data-en="from" data-ar="من">ab</span> 14,50 €</div>
+      <div class="mprice"><span class="t" data-de="ab" data-en="from" data-ar="من">ab</span> 13,00 €</div>
     </div>
 
     <div class="cat-head"><h3 class="cat-name t" data-de="Ägyptische Straßenküche" data-en="Egyptian Street Food" data-ar="أكل الشارع المصري">Ägyptische Straßenküche</h3><div class="cat-line"></div></div>
 
-    <div class="mitem" data-item="hawawshy" data-price="18.00" data-allergens="gluten milk sesame" data-addons="getraenk beilagen-sandwich">
+    <div class="mitem" data-item="hawawshy" data-price="17.00" data-allergens="gluten milk sesame" data-addons="getraenk beilagen-sandwich">
       <div>
         <div class="mname t" data-de="Hawawshy" data-en="Hawawshy" data-ar="حواوشي">Hawawshy</div>
         <p class="mdesc t" data-de="Kräftig, saftig und voller orientalischer Aromen: Unser Hawawshy wird mit würzig gewürztem, frisch gewolftem Rindfleisch gefüllt und in unserem ägyptischen Fladenbrot gebacken. Verfeinert mit Zwiebeln, Paprika, frischen Kräutern und orientalischen Gewürzen. Serviert mit eingelegten Gurken und Tahini-Dip." data-en="Bold, juicy and full of oriental aromas: our Hawawshy is filled with spiced, freshly minced beef and baked in our Egyptian flatbread. Refined with onions, peppers, fresh herbs and oriental spices. Served with pickled cucumbers and tahini dip." data-ar="قوي وطري ومليان طعم شرقي: الحواوشي بتاعنا محشي لحمة مفرومة طازة ومتبّلة، ومخبوز جوه العيش المصري بتاعنا. معاه بصل وفلفل وخضرة طازة وبهارات شرقية، وبيتقدّم مع مخلل وطحينة.">Kräftig, saftig und voller orientalischer Aromen: Unser Hawawshy wird mit würzig gewürztem, frisch gewolftem Rindfleisch gefüllt und in unserem ägyptischen Fladenbrot gebacken. Verfeinert mit Zwiebeln, Paprika, frischen Kräutern und orientalischen Gewürzen. Serviert mit eingelegten Gurken und Tahini-Dip.</p>
       </div>
-      <div class="mprice">18,00 €</div>
+      <div class="mprice">17,00 €</div>
     </div>
 
-    <div class="mitem" data-item="kebda-eskandarany" data-price="18.00" data-allergens="gluten milk sesame" data-addons="getraenk beilagen-sandwich" data-unavailable-with="kairo-bowl:kebda">
+    <div class="mitem" data-item="kebda-eskandarany" data-price="17.00" data-allergens="gluten milk sesame" data-addons="getraenk beilagen-sandwich" data-unavailable-with="kairo-bowl:kebda">
       <div>
         <div class="mname t" data-de="Kebda Eskandarany" data-en="Kebda Eskandarany" data-ar="كبدة إسكندراني">Kebda Eskandarany</div>
         <p class="mdesc t" data-de="Ein Klassiker aus Alexandria: Fein geschnittene Kalbsleber, nach ägyptischer Art aromatisch angebraten mit Peperoni, Knoblauch und einer fein abgestimmten orientalischen Gewürzmischung. Serviert in unserem exklusiven ägyptischen Brot. Serviert mit eingelegten Gurken und Tahini-Dip." data-en="A classic from Alexandria: finely sliced veal liver, aromatically sautéed Egyptian-style with peppers, garlic and a finely balanced oriental spice blend. Served in our exclusive Egyptian bread, with pickled cucumbers and tahini dip." data-ar="كلاسيك من إسكندرية: كبدة بتلو مقطعة رفيّع، متحمّرة على الطريقة المصرية بالشطة والتوم وخلطة بهارات متظبطة. بتتقدّم في العيش المصري بتاعنا مع مخلل وطحينة.">Ein Klassiker aus Alexandria: Fein geschnittene Kalbsleber, nach ägyptischer Art aromatisch angebraten mit Peperoni, Knoblauch und einer fein abgestimmten orientalischen Gewürzmischung. Serviert in unserem exklusiven ägyptischen Brot. Serviert mit eingelegten Gurken und Tahini-Dip.</p>
       </div>
-      <div class="mprice">18,00 €</div>
+      <div class="mprice">17,00 €</div>
     </div>
 
-    <div class="mitem" data-item="soguk-baladi" data-price="18.00" data-allergens="gluten milk sesame" data-addons="getraenk beilagen-sandwich" data-unavailable-with="kairo-bowl:soguk">
+    <div class="mitem" data-item="soguk-baladi" data-price="17.00" data-allergens="gluten milk sesame" data-addons="getraenk beilagen-sandwich" data-unavailable-with="kairo-bowl:soguk">
       <div>
         <div class="mname t" data-de="Soguk Baladi" data-en="Soguk Baladi" data-ar="سجق بلدي">Soguk Baladi</div>
         <p class="mdesc t" data-de="Würzig, aromatisch und mit orientalischem Charakter: Fein geschnittene Soguk-Wurst, nach ägyptischer Art mit Tomaten und Peperoni herzhaft angebraten und verfeinert mit einer harmonischen Gewürzmischung. Serviert in unserem exklusiven ägyptischen Brot. Serviert mit eingelegten Gurken und Tahini-Dip." data-en="Spicy, aromatic and with oriental character: finely sliced Soguk sausage, heartily sautéed Egyptian-style with tomatoes and peppers and refined with a harmonious spice blend. Served in our exclusive Egyptian bread, with pickled cucumbers and tahini dip." data-ar="سجق بطعم قوي وروح شرقية: سجق مقطّع رفيّع، متحمّر على الطريقة المصرية بالطماطم والشطة وخلطة بهارات متوازنة. بيتقدّم في العيش المصري بتاعنا مع مخلل وطحينة.">Würzig, aromatisch und mit orientalischem Charakter: Fein geschnittene Soguk-Wurst, nach ägyptischer Art mit Tomaten und Peperoni herzhaft angebraten und verfeinert mit einer harmonischen Gewürzmischung. Serviert in unserem exklusiven ägyptischen Brot. Serviert mit eingelegten Gurken und Tahini-Dip.</p>
       </div>
-      <div class="mprice">18,00 €</div>
+      <div class="mprice">17,00 €</div>
     </div>
 
     <!-- A Menü names what it is made of (data-contains) rather than restating
          it: its allergens are read from those rows, and it is sold out the
          moment any of them is. The drink is chosen, and already in the price. -->
-    <div class="mitem" data-item="hawawshy-menue" data-price="23.00" data-contains="hawawshy steakhouse-pommes" data-includes="menue-getraenk">
+    <div class="mitem" data-item="hawawshy-menue" data-price="24.00" data-contains="hawawshy steakhouse-pommes" data-includes="menue-getraenk">
       <div>
         <div class="mname t" data-de="Hawawshy Menü" data-en="Hawawshy Menü" data-ar="وجبة حواوشي">Hawawshy Menü</div>
         <p class="mdesc t" data-de="Hawawshy mit Steakhouse Pommes und einem Getränk nach Wahl." data-en="Hawawshy with steakhouse fries and a drink of your choice." data-ar="حواوشي مع بطاطس ستيك هاوس ومشروب من اختيارك.">Hawawshy mit Steakhouse Pommes und einem Getränk nach Wahl.</p>
       </div>
-      <div class="mprice">23,00 €</div>
+      <div class="mprice">24,00 €</div>
     </div>
 
-    <div class="mitem" data-item="kebda-eskandarany-menue" data-price="23.00" data-contains="kebda-eskandarany steakhouse-pommes" data-includes="menue-getraenk">
+    <div class="mitem" data-item="kebda-eskandarany-menue" data-price="24.00" data-contains="kebda-eskandarany steakhouse-pommes" data-includes="menue-getraenk">
       <div>
         <div class="mname t" data-de="Kebda Eskandarany Menü" data-en="Kebda Eskandarany Menü" data-ar="وجبة كبدة إسكندراني">Kebda Eskandarany Menü</div>
         <p class="mdesc t" data-de="Kebda Eskandarany mit Steakhouse Pommes und einem Getränk nach Wahl." data-en="Kebda Eskandarany with steakhouse fries and a drink of your choice." data-ar="كبدة إسكندراني مع بطاطس ستيك هاوس ومشروب من اختيارك.">Kebda Eskandarany mit Steakhouse Pommes und einem Getränk nach Wahl.</p>
       </div>
-      <div class="mprice">23,00 €</div>
+      <div class="mprice">24,00 €</div>
     </div>
 
-    <div class="mitem" data-item="soguk-baladi-menue" data-price="23.00" data-contains="soguk-baladi steakhouse-pommes" data-includes="menue-getraenk">
+    <div class="mitem" data-item="soguk-baladi-menue" data-price="24.00" data-contains="soguk-baladi steakhouse-pommes" data-includes="menue-getraenk">
       <div>
         <div class="mname t" data-de="Soguk Baladi Menü" data-en="Soguk Baladi Menü" data-ar="وجبة سجق بلدي">Soguk Baladi Menü</div>
         <p class="mdesc t" data-de="Soguk Baladi mit Steakhouse Pommes und einem Getränk nach Wahl." data-en="Soguk Baladi with steakhouse fries and a drink of your choice." data-ar="سجق بلدي مع بطاطس ستيك هاوس ومشروب من اختيارك.">Soguk Baladi mit Steakhouse Pommes und einem Getränk nach Wahl.</p>
       </div>
-      <div class="mprice">23,00 €</div>
+      <div class="mprice">24,00 €</div>
     </div>
 
     <div class="cat-head"><h3 class="cat-name t" data-de="Desserts & Süßes" data-en="Desserts & Sweets" data-ar="الحلو">Desserts & Süßes</h3><div class="cat-line"></div></div>
@@ -608,7 +611,7 @@
     <div class="mitem" data-item="om-ali" data-price="14.50" data-allergens="gluten milk walnuts">
       <div>
         <div class="mname t" data-de="Om Ali" data-en="Om Ali" data-ar="أم علي">Om Ali</div>
-        <p class="mdesc t" data-de="Das traditionelle ägyptische Nationaldessert: Fein buttriger Blätterteig, eingelegt in gewürzter Milch mit Kokosnussflocken und Rosinen, gekrönt von gerösteten Walnüssen. Natürlich hausgemacht." data-en="The traditional Egyptian national dessert: delicately buttery puff pastry soaked in spiced milk with coconut flakes and raisins, crowned with roasted walnuts. Naturally homemade." data-ar="حلو مصر الوطني: عجينة باف طرية بالزبدة، منقوعة في لبن متحوّج بجوز الهند والزبيب، وفوقيها عين جمل محمّص. طبعاً معمولة عندنا في المطبخ.">Das traditionelle ägyptische Nationaldessert: Fein buttriger Blätterteig, eingelegt in gewürzter Milch mit Kokosnussflocken und Rosinen, gekrönt von gerösteten Walnüssen. Natürlich hausgemacht.</p>
+        <p class="mdesc t" data-de="Das traditionelle ägyptische Nationaldessert: Fein buttriger Blätterteig, eingelegt in gewürzter Milch mit Kokosnussflocken und Rosinen, gekrönt von gerösteten Walnüssen. Natürlich hausgemacht. Reichhaltige Portion für eine Person – mit Liebe auch zu zweit geteilt." data-en="The traditional Egyptian national dessert: delicately buttery puff pastry soaked in spiced milk with coconut flakes and raisins, crowned with roasted walnuts. Naturally homemade. A rich portion for one – or shared by two, with love." data-ar="حلو مصر الوطني: عجينة باف طرية بالزبدة، منقوعة في لبن متحوّج بجوز الهند والزبيب، وفوقيها عين جمل محمّص. طبعاً معمولة عندنا في المطبخ. طبق غني يكفي واحد، ويتقسم بحب على اتنين.">Das traditionelle ägyptische Nationaldessert: Fein buttriger Blätterteig, eingelegt in gewürzter Milch mit Kokosnussflocken und Rosinen, gekrönt von gerösteten Walnüssen. Natürlich hausgemacht. Reichhaltige Portion für eine Person – mit Liebe auch zu zweit geteilt.</p>
         <div class="mtags"><span class="tag veg t" data-de="Vegetarisch" data-en="Vegetarian" data-ar="نباتي">Vegetarisch</span></div>
       </div>
       <div class="mprice">14,50 €</div>
@@ -625,21 +628,65 @@
 
     <div class="cat-head"><h3 class="cat-name t" data-de="Extras" data-en="Extras" data-ar="إضافات">Extras</h3><div class="cat-line"></div></div>
     <div class="mitem" data-item="steakhouse-pommes" data-price="6.00" data-allergens=""><div><div class="mname t" data-de="Steakhouse Pommes" data-en="Steakhouse Pommes" data-ar="بطاطس ستيك هاوس">Steakhouse Pommes</div></div><div class="mprice">6,00 €</div></div>
-    <div class="mitem" data-item="mozzarella-sticks-6-stueck" data-price="6.90" data-allergens="gluten milk" data-additives="colour antioxidant" data-traces="eggs"><div><div class="mname t" data-de="Mozzarella Sticks (6 Stück)" data-en="Mozzarella Sticks (6 pieces)" data-ar="موتزاريلا ستيكس (6 قطع)">Mozzarella Sticks (6 Stück)</div></div><div class="mprice">6,90 €</div></div>
+    <div class="mitem mconfig" data-item="mozzarella-sticks-6-stueck" data-allergens="gluten milk" data-additives="colour antioxidant" data-traces="eggs" data-addons="dips">
+      <div>
+        <div class="mname t" data-de="Mozzarella Sticks" data-en="Mozzarella Sticks" data-ar="موتزاريلا ستيكس">Mozzarella Sticks</div>
+        <p class="mdesc t" data-de="Knusprig panierte Käsesticks mit zart schmelzendem Mozzarella." data-en="Crispy breaded cheese sticks with melting mozzarella." data-ar="أصابع جبنة موتزاريلا سايحة ومغلفة بطبقة مقرمشة.">Knusprig panierte Käsesticks mit zart schmelzendem Mozzarella.</p>
+        <ul class="mchoices" data-group="groesse" data-de="Größe" data-en="Size" data-ar="الحجم">
+          <li class="mchoice" data-option="6-stueck" data-allergens="gluten milk" data-price="7.00"><span class="mchoice-name t" data-de="6 Stück" data-en="6 pieces" data-ar="6 قطع">6 Stück</span> <span class="mchoice-price">7,00 €</span></li>
+          <li class="mchoice" data-option="12-stueck" data-allergens="gluten milk" data-price="13.00"><span class="mchoice-name t" data-de="12 Stück" data-en="12 pieces" data-ar="12 قطعة">12 Stück</span> <span class="mchoice-price">13,00 €</span></li>
+        </ul>
+      </div>
+      <div class="mprice"><span class="t" data-de="ab" data-en="from" data-ar="من">ab</span> 7,00 €</div>
+    </div>
     <div class="mitem" data-item="zwiebelringe-8-stueck" data-price="5.50" data-allergens="gluten"><div><div class="mname t" data-de="Zwiebelringe (8 Stück)" data-en="Onion Rings (8 pieces)" data-ar="حلقات بصل (8 قطع)">Zwiebelringe (8 Stück)</div></div><div class="mprice">5,50 €</div></div>
-    <div class="mitem" data-item="cheddar-jalapenos-5-stueck" data-price="6.90" data-allergens="gluten eggs milk" data-additives="colour"><div><div class="mname t" data-de="Cheddar Jalapeños (5 Stück)" data-en="Cheddar Jalapeños (5 pieces)" data-ar="هالابينو بالشيدر (5 قطع)">Cheddar Jalapeños (5 Stück)</div></div><div class="mprice">6,90 €</div></div>
-    <div class="mitem" data-item="aegyptischer-reis" data-price="8.00" data-allergens="gluten milk"><div><div class="mname t" data-de="Ägyptischer Reis" data-en="Ägyptischer Reis" data-ar="رز مصري">Ägyptischer Reis</div></div><div class="mprice">8,00 €</div></div>
+    <!-- Two sizes of one dish, 22 Dec 2026. Wings: maker's product passport 8476200 (Salomon FoodWorld),
+         wheat AND barley. Jalapenos: METRO article 951461, no additive that has to be declared. -->
+    <div class="mitem mconfig" data-item="buffalo-chicken-wings" data-allergens="gluten barley" data-traces="eggs soy milk celery mustard" data-addons="dips">
+      <div>
+        <div class="mname t" data-de="Buffalo Chicken Wings (scharf)" data-en="Buffalo Chicken Wings (hot)" data-ar="بافلو تشيكن وينجز (حارة)">Buffalo Chicken Wings (scharf)</div>
+        <p class="mdesc t" data-de="Saftige Hähnchenflügel in scharfer Marinade, heiß und knusprig serviert." data-en="Juicy chicken wings in a hot marinade, served hot and crispy." data-ar="أجنحة فراخ طرية بتتبيلة حارة، سخنة ومقرمشة.">Saftige Hähnchenflügel in scharfer Marinade, heiß und knusprig serviert.</p>
+        <ul class="mchoices" data-group="groesse" data-de="Größe" data-en="Size" data-ar="الحجم">
+          <li class="mchoice" data-option="6-stueck" data-allergens="gluten barley" data-price="8.50"><span class="mchoice-name t" data-de="6 Stück" data-en="6 pieces" data-ar="6 قطع">6 Stück</span> <span class="mchoice-price">8,50 €</span></li>
+          <li class="mchoice" data-option="12-stueck" data-allergens="gluten barley" data-price="16.00"><span class="mchoice-name t" data-de="12 Stück" data-en="12 pieces" data-ar="12 قطعة">12 Stück</span> <span class="mchoice-price">16,00 €</span></li>
+        </ul>
+      </div>
+      <div class="mprice"><span class="t" data-de="ab" data-en="from" data-ar="من">ab</span> 8,50 €</div>
+    </div>
+    <div class="mitem mconfig" data-item="frischkaese-jalapenos" data-allergens="gluten eggs milk" data-addons="dips">
+      <div>
+        <div class="mname t" data-de="Frischkäse Jalapeños" data-en="Cream Cheese Jalapeños" data-ar="هالابينو بالجبنة الكريمي">Frischkäse Jalapeños</div>
+        <p class="mdesc t" data-de="Scharfe Jalapeños mit cremigem Frischkäse in knuspriger Panade." data-en="Hot jalapeños filled with cream cheese in a crispy coating." data-ar="هالابينو حار محشي جبنة كريمي ومغلف بطبقة مقرمشة.">Scharfe Jalapeños mit cremigem Frischkäse in knuspriger Panade.</p>
+        <ul class="mchoices" data-group="groesse" data-de="Größe" data-en="Size" data-ar="الحجم">
+          <li class="mchoice" data-option="5-stueck" data-allergens="gluten eggs milk" data-price="7.50"><span class="mchoice-name t" data-de="5 Stück" data-en="5 pieces" data-ar="5 قطع">5 Stück</span> <span class="mchoice-price">7,50 €</span></li>
+          <li class="mchoice" data-option="10-stueck" data-allergens="gluten eggs milk" data-price="14.00"><span class="mchoice-name t" data-de="10 Stück" data-en="10 pieces" data-ar="10 قطع">10 Stück</span> <span class="mchoice-price">14,00 €</span></li>
+        </ul>
+      </div>
+      <div class="mprice"><span class="t" data-de="ab" data-en="from" data-ar="من">ab</span> 7,50 €</div>
+    </div>
+    <div class="mitem mconfig" data-item="cheddar-jalapenos-5-stueck" data-allergens="gluten eggs milk" data-additives="colour" data-addons="dips">
+      <div>
+        <div class="mname t" data-de="Cheddar Jalapeños" data-en="Cheddar Jalapeños" data-ar="هالابينو بالشيدر">Cheddar Jalapeños</div>
+        <p class="mdesc t" data-de="Scharfe Jalapeños mit schmelzendem Cheddar in knuspriger Panade." data-en="Hot jalapeños filled with melting cheddar in a crispy coating." data-ar="هالابينو حار محشي شيدر سايح ومغلف بطبقة مقرمشة.">Scharfe Jalapeños mit schmelzendem Cheddar in knuspriger Panade.</p>
+        <ul class="mchoices" data-group="groesse" data-de="Größe" data-en="Size" data-ar="الحجم">
+          <li class="mchoice" data-option="5-stueck" data-allergens="gluten eggs milk" data-price="7.50"><span class="mchoice-name t" data-de="5 Stück" data-en="5 pieces" data-ar="5 قطع">5 Stück</span> <span class="mchoice-price">7,50 €</span></li>
+          <li class="mchoice" data-option="10-stueck" data-allergens="gluten eggs milk" data-price="14.00"><span class="mchoice-name t" data-de="10 Stück" data-en="10 pieces" data-ar="10 قطع">10 Stück</span> <span class="mchoice-price">14,00 €</span></li>
+        </ul>
+      </div>
+      <div class="mprice"><span class="t" data-de="ab" data-en="from" data-ar="من">ab</span> 7,50 €</div>
+    </div>
+    <div class="mitem" data-item="aegyptischer-reis" data-price="6.00" data-allergens="gluten milk"><div><div class="mname t" data-de="Ägyptischer Reis" data-en="Ägyptischer Reis" data-ar="رز مصري">Ägyptischer Reis</div></div><div class="mprice">6,00 €</div></div>
     <div class="mitem" data-item="aegyptisches-brot-1-stueck" data-price="3.50" data-allergens="gluten"><div><div class="mname t" data-de="Ägyptisches Brot (1 Stück)" data-en="Ägyptisches Brot (1 Stück)" data-ar="عيش مصري (رغيف)">Ägyptisches Brot (1 Stück)</div></div><div class="mprice">3,50 €</div></div>
-    <div class="mitem" data-item="tahini-dip" data-price="2.50" data-allergens="milk sesame"><div><div class="mname t" data-de="Tahini Dip" data-en="Tahini Dip" data-ar="طحينة">Tahini Dip</div></div><div class="mprice">2,50 €</div></div>
-    <div class="mitem" data-item="habanero-sauce" data-price="2.50" data-allergens=""><div><div class="mname t" data-de="Habanero Sauce" data-en="Habanero Sauce" data-ar="صوص هابانيرو">Habanero Sauce</div></div><div class="mprice">2,50 €</div></div>
-    <div class="mitem" data-item="tomatensauce" data-price="2.50" data-allergens=""><div><div class="mname t" data-de="Tomatensauce" data-en="Tomatensauce" data-ar="صلصة طماطم">Tomatensauce</div></div><div class="mprice">2,50 €</div></div>
+    <div class="mitem" data-item="tahini-dip" data-price="2.50" data-allergens="milk sesame"><div><div class="mname t" data-de="Tahini Dip" data-en="Tahini Dip" data-ar="طحينة">Tahini Dip</div><p class="mdesc t" data-de="Hausgemachter Sesam-Dip nach ägyptischer Art." data-en="Homemade Egyptian-style sesame dip." data-ar="صوص طحينة بيتي على الطريقة المصرية.">Hausgemachter Sesam-Dip nach ägyptischer Art.</p></div><div class="mprice">2,50 €</div></div>
+    <div class="mitem" data-item="habanero-sauce" data-price="2.50" data-allergens=""><div><div class="mname t" data-de="Habanero Sauce" data-en="Habanero Sauce" data-ar="صوص هابانيرو">Habanero Sauce</div><p class="mdesc t" data-de="Hausgemachte, feurig-scharfe Habanero-Sauce." data-en="Homemade, fiery hot habanero sauce." data-ar="صوص هابانيرو بيتي حار جدًا.">Hausgemachte, feurig-scharfe Habanero-Sauce.</p></div><div class="mprice">2,50 €</div></div>
+    <div class="mitem" data-item="tomatensauce" data-price="2.50" data-allergens=""><div><div class="mname t" data-de="Tomatensauce" data-en="Tomatensauce" data-ar="صلصة طماطم">Tomatensauce</div><p class="mdesc t" data-de="Hausgemachte, milde Tomatensauce." data-en="Homemade, mild tomato sauce." data-ar="صلصة طماطم بيتي هادية.">Hausgemachte, milde Tomatensauce.</p></div><div class="mprice">2,50 €</div></div>
 
     <div class="cat-head"><h3 class="cat-name t" data-de="Kalte Getränke" data-en="Cold Drinks" data-ar="مشروبات باردة">Kalte Getränke</h3><div class="cat-line"></div></div>
     <div class="mitem" data-item="mineralwasser-still-0-25-l" data-price="2.50" data-allergens=""><div><div class="mname t" data-de="Mineralwasser Still (0,25 l)" data-en="Mineralwasser Still (0,25 l)" data-ar="مياه معدنية (0.25 لتر)">Mineralwasser Still (0,25 l)</div></div><div class="mprice">2,50 €</div></div>
     <div class="mitem" data-item="mineralwasser-sprudel-0-25-l" data-price="2.50" data-allergens=""><div><div class="mname t" data-de="Mineralwasser Sprudel (0,25 l)" data-en="Mineralwasser Sprudel (0,25 l)" data-ar="مياه معدنية فوارة (0.25 لتر)">Mineralwasser Sprudel (0,25 l)</div></div><div class="mprice">2,50 €</div></div>
-    <div class="mitem" data-item="fritz-kola-0-33-l" data-price="3.90" data-allergens="" data-additives="colour" data-caffeine="1"><div><div class="mname t" data-de="Fritz Kola (0,33 l)" data-en="Fritz Kola (0,33 l)" data-ar="Fritz Kola (0.33 لتر)">Fritz Kola (0,33 l)</div></div><div class="mprice">3,90 €</div></div>
-    <div class="mitem" data-item="fritz-orange-0-33-l" data-price="3.90" data-allergens=""><div><div class="mname t" data-de="Fritz Orange (0,33 l)" data-en="Fritz Orange (0,33 l)" data-ar="Fritz Orange (0.33 لتر)">Fritz Orange (0,33 l)</div></div><div class="mprice">3,90 €</div></div>
-    <div class="mitem" data-item="fritz-zero-kola-0-33-l" data-price="3.90" data-allergens="" data-additives="colour sweeteners phenylalanine" data-caffeine="1"><div><div class="mname t" data-de="Fritz Zero Kola (0,33 l)" data-en="Fritz Zero Kola (0,33 l)" data-ar="Fritz Zero Kola (0.33 لتر)">Fritz Zero Kola (0,33 l)</div></div><div class="mprice">3,90 €</div></div>
+    <div class="mitem" data-item="fritz-kola-0-33-l" data-price="4.00" data-allergens="" data-additives="colour" data-caffeine="1"><div><div class="mname t" data-de="Fritz Kola (0,33 l)" data-en="Fritz Kola (0,33 l)" data-ar="Fritz Kola (0.33 لتر)">Fritz Kola (0,33 l)</div></div><div class="mprice">4,00 €</div></div>
+    <div class="mitem" data-item="fritz-orange-0-33-l" data-price="4.00" data-allergens=""><div><div class="mname t" data-de="Fritz Orange (0,33 l)" data-en="Fritz Orange (0,33 l)" data-ar="Fritz Orange (0.33 لتر)">Fritz Orange (0,33 l)</div></div><div class="mprice">4,00 €</div></div>
+    <div class="mitem" data-item="fritz-zero-kola-0-33-l" data-price="4.00" data-allergens="" data-additives="colour sweeteners phenylalanine" data-caffeine="1"><div><div class="mname t" data-de="Fritz Zero Kola (0,33 l)" data-en="Fritz Zero Kola (0,33 l)" data-ar="Fritz Zero Kola (0.33 لتر)">Fritz Zero Kola (0,33 l)</div></div><div class="mprice">4,00 €</div></div>
     <div class="mitem" data-item="hausgemachter-karkadeh-0-5-l" data-price="4.50" data-allergens=""><div><div class="mname t" data-de="Hausgemachter Karkadeh (0,5 l)" data-en="Hausgemachter Karkadeh (0,5 l)" data-ar="كركديه بيتي (0.5 لتر)">Hausgemachter Karkadeh (0,5 l)</div><p class="mdesc t" data-de="Traditionelles ägyptisches Hibiskusgetränk mit erfrischend fruchtiger Note." data-en="Traditional Egyptian hibiscus drink with a refreshingly fruity note." data-ar="مشروب الكركديه المصري التقليدي بطعم فاكهي منعش.">Traditionelles ägyptisches Hibiskusgetränk mit erfrischend fruchtiger Note.</p></div><div class="mprice">4,50 €</div></div>
     <!--menu:end-->
   </div>
