@@ -290,3 +290,69 @@ test('a refund told for a payment nobody knows is not taken by another payment o
   assert.deepEqual(payment(env), ['captured', 0]);
   assert.deepEqual(unexplained(env).map((x) => x.code), ['unknown_payment']);
 });
+
+/* --- round 64 (P4-64-01, P4-64-02) ---------------------------------------------------- */
+
+const isUnknownBatch = (statements) => statements.some((s) => /WHERE NOT EXISTS \(SELECT 1 FROM payments p WHERE p\.provider = \?2/.test(s.sql));
+// PayPal's refund names the capture only, through its "up" link.
+const captureOnly = (more = {}) => refundEvent({ id: 'WH-C1', paymentId: null, orderId: null, refundId: 'REF-C',
+  amount: 2200, at: '2026-11-27T17:20:00Z', ...more });
+
+for (const [name, amount, status] of [['all of it', 2200, 'refunded'], ['part of it', 650, 'partially_refunded']]) {
+  test(`a refund naming only the capture (${name}), the capture done just before its batch`, async (t) => {
+    const { env, paypal } = setUp(t, { telegram: true });
+    pay(env);
+    // The refund read no payment with CAP-1; the capture then runs to the end before its batch.
+    barrier(env, 'before', isUnknownBatch, async () => {
+      assert.equal((await hook(env, captureEvent())).status, 200);
+      assert.deepEqual(payment(env), ['captured', 0]);
+    });
+    assert.equal((await hook(env, captureOnly({ amount }))).status, 200);
+    // No replay: taken now, on that payment.
+    assert.deepEqual(payment(env), [status, amount]);
+    assert.deepEqual(unexplained(env), []);
+    assert.equal((await report(env)).refunds.complete, true);
+    // The capture's announcement went out before the refund existed; none after it.
+    const sent = paypal.calls.filter((c) => c.path.includes('sendMessage')).length;
+    assert.equal((await hook(env, captureOnly({ amount, id: 'WH-C1b' }))).status, 200);
+    assert.equal(paypal.calls.filter((c) => c.path.includes('sendMessage')).length, sent);
+    assert.equal(all(env, 'payment_refunds').length, 1);
+  });
+}
+
+test('a refund naming only the capture, before any capture: kept with its problem, taken by the capture', async (t) => {
+  const { env } = setUp(t);
+  pay(env);
+  assert.equal((await hook(env, captureOnly({ amount: 650 }))).status, 503);
+  assert.deepEqual([all(env, 'refund_candidates').length, unexplained(env).map((x) => x.code)], [1, ['unknown_payment']]);
+  await hook(env, captureEvent());
+  assert.deepEqual(payment(env), ['partially_refunded', 650]);
+  assert.deepEqual(unexplained(env), []);
+  assert.equal((await report(env)).refunds.complete, true);
+});
+
+test('a completed refund dated ahead, then told again with another amount: stays incomplete', async (t) => {
+  const { env } = setUp(t);
+  pay(env, { status: 'captured', capture: 'CAP-1' });
+  await store.proveCapture(env.DB, 'pay-1', 'CAP-1', PROVEN);
+  const ahead = new Date(Date.now() + 3600e3).toISOString();
+  assert.equal((await hook(env, soup({ id: 'WH-F', amount: 2200, at: ahead }))).status, 503);   // not_yet
+  assert.equal((await hook(env, soup({ id: 'WH-G', amount: 650 }))).status, 200);
+  assert.deepEqual(payment(env), ['partially_refunded', 650]);
+  assert.deepEqual(unexplained(env).map((x) => x.code), ['not_yet']);
+  assert.equal((await report(env)).refunds.complete, false);
+});
+
+test('a completed refund dated ahead, retried the same once its time has come: one row, complete', async (t) => {
+  const { env } = setUp(t);
+  pay(env, { status: 'captured', capture: 'CAP-1' });
+  await store.proveCapture(env.DB, 'pay-1', 'CAP-1', PROVEN);
+  const soon = new Date(Date.now() + 1500).toISOString();
+  assert.equal((await hook(env, soup({ id: 'WH-F', amount: 650, at: soon }))).status, 503);
+  await new Promise((r) => setTimeout(r, 1700));
+  assert.equal((await hook(env, soup({ id: 'WH-F', amount: 650, at: soon }))).status, 200);
+  assert.deepEqual(payment(env), ['partially_refunded', 650]);
+  assert.equal(all(env, 'payment_refunds').length, 1);
+  assert.deepEqual(unexplained(env), []);
+  assert.equal((await report(env)).refunds.complete, true);
+});

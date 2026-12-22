@@ -47,7 +47,7 @@ BEGIN SELECT RAISE(ABORT, 'refund_candidates is append-only'); END;
 -- to, also for a problem first told of no known payment (KBOSS PRODUCT round 63, P4-63-02).
 CREATE TABLE refund_problem_resolutions (
   event_key   TEXT NOT NULL,
-  code        TEXT NOT NULL CHECK (code IN ('bad_refund', 'not_captured', 'unknown_payment')),
+  code        TEXT NOT NULL CHECK (code IN ('bad_refund', 'not_captured', 'unknown_payment', 'not_yet')),
   payment_id  TEXT NOT NULL REFERENCES payments (id),
   refund_key  TEXT NOT NULL REFERENCES payment_refunds (key),
   resolved_at TEXT NOT NULL CHECK (strftime('%Y-%m-%dT%H:%M:%fZ', resolved_at) IS resolved_at),

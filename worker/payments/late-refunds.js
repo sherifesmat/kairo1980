@@ -46,7 +46,10 @@ export function keepStatement(db, { key, provider, told, ids }, paymentId = null
       WHERE p.id = ?9
         AND NOT EXISTS (SELECT 1 FROM payment_refunds r WHERE r.provider = ?2 AND r.provider_refund_id = ?3)
         AND (p.captured_at IS NULL OR p.capture_id IS NULL
-             OR (?8 < ${CAPTURED_FOR_REFUNDS} AND p.provider_captured_at IS NULL))`
+             OR (?8 < ${CAPTURED_FOR_REFUNDS} AND p.provider_captured_at IS NULL)
+             -- Completed but dated ahead of the clock: its own figures are kept, so a later
+             -- telling explains it only by agreeing with them (round 64, P4-64-02).
+             OR ?8 > ${DB_NOW})`
   ).bind(...binds, paymentId);
 }
 
@@ -105,7 +108,7 @@ export function resolveStatement(db, refundKey) {
        JOIN payment_refund_problems x ON x.event_key = c.event_key AND x.provider = c.provider
                                      AND x.provider_refund_id = c.provider_refund_id
                                      AND (x.payment_id IS NULL OR x.payment_id = p.id)
-      WHERE r.key = ?1 AND x.code IN ('unknown_payment', 'not_captured', 'bad_refund')`
+      WHERE r.key = ?1 AND x.code IN ('unknown_payment', 'not_captured', 'bad_refund', 'not_yet')`
   ).bind(refundKey);
 }
 

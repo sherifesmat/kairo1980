@@ -45,7 +45,7 @@ async function paymentNamed(db, provider, ids, captureId) {
 }
 
 /** The answer the provider should get: `false` asks it to send the message again later. */
-export async function recordRefund(env, provider, event) {
+export async function recordRefund(env, provider, event, again = false) {
   const told = provider.refundIn(event);
   const key = `${provider.name}:${event.id}`;
   const ids = provider.identifyEvent(event);
@@ -60,14 +60,7 @@ export async function recordRefund(env, provider, event) {
 
   // Kept, and asked for again: the payment, or its capture, may still be on its way here. The
   // candidate and its problem are written together, so a capture never sees one without the other.
-  if (unsure === 'unknown_payment') {
-    console.error('refund not taken', unsure, key);
-    await env.DB.batch([
-      ...(worthy ? [keepStatement(env.DB, { key, provider: provider.name, told, ids })] : []),
-      ...found.concat(found.length ? [] : [null]).map((p) => problem(env.DB, { ...said, code: unsure, paymentId: p?.id ?? null }))
-    ]);
-    return false;
-  }
+  if (unsure === 'unknown_payment') return unknownPayment(env, provider, event, { told, ids, key, said, worthy, again });
   if (unsure === 'conflict') { await note(unsure); return true; }
   if (told.reversal) { await note('reversed'); return true; }
   if (!told.completed) { await note('not_completed'); return true; }
@@ -148,6 +141,64 @@ export async function recordRefund(env, provider, event) {
   return true;
 }
 
+/* No payment was found by its names when the message was read. Inside one batch, by the same
+   names (and the capture alone, if that is all PayPal gave): a payment that has the capture by
+   now takes the refund; one that exists but cannot take it yet is decided on the ordinary path;
+   only if none exists are the candidate and its problem kept, together, for its capture to take
+   (round 64, P4-64-01). */
+async function unknownPayment(env, provider, event, { told, ids, key, said, worthy, again }) {
+  const db = env.DB;
+  const refundKey = crypto.randomUUID();
+  const NAMED = `p.provider = ?2 AND p.capture_id = ?3
+    AND (?4 IS NULL OR p.id = ?4) AND (?5 IS NULL OR p.provider_order_id = ?5)`;
+  const NONE_NAMED = `NOT EXISTS (SELECT 1 FROM payments p WHERE p.provider = ?2
+    AND (p.capture_id = ?3 OR p.id = ?4 OR p.provider_order_id = ?5))`;
+  const takeable = worthy && !told.reversal && told.completed;
+  const binds = [refundKey, provider.name, told.captureId ?? null, ids.paymentId ?? null, ids.providerOrderId ?? null];
+  const statements = [];
+  if (takeable) {
+    statements.push(db.prepare(
+      `INSERT INTO payment_refunds (key, payment_id, provider, provider_refund_id, amount, currency, at, recorded_at)
+       SELECT ?1, p.id, p.provider, ?6, ?7, 'EUR', ?8, ${DB_NOW} FROM payments p
+        WHERE ${NAMED} AND p.currency = 'EUR' AND p.status IN ('captured', 'partially_refunded')
+          AND p.refunded_amount + ?7 <= p.amount AND ?8 >= ${CAPTURED} AND ?8 <= ${DB_NOW}
+          AND NOT EXISTS (SELECT 1 FROM payment_refunds r WHERE r.provider = ?2 AND r.provider_refund_id = ?6)
+        LIMIT 1`
+    ).bind(...binds, told.refundId, told.amount, told.at));
+    statements.push(db.prepare(
+      `INSERT INTO payment_events (payment_id, provider, event_key, event_type, source, status_to, amount, payload, created_at)
+       SELECT p.id, p.provider, ?2, 'payment.' || p.status, 'webhook', p.status, r.amount, ?3, r.recorded_at
+         FROM payment_refunds r JOIN payments p ON p.id = r.payment_id
+        WHERE r.key = ?1 AND NOT EXISTS (SELECT 1 FROM payment_events e WHERE e.event_key = ?2)`
+    ).bind(refundKey, `${provider.name}:refund:${told.refundId}`, JSON.stringify({ event: event.id })));
+    statements.push(resolveStatement(db, refundKey));
+    // Kept with its problem only while no payment by these names exists at all.
+    statements.push(db.prepare(
+      `INSERT OR IGNORE INTO refund_candidates (event_key, provider, provider_refund_id, capture_id, payment_id,
+         provider_order_id, amount, currency, at, recorded_at)
+       SELECT ?9, ?2, ?6, ?3, ?4, ?5, ?7, 'EUR', ?8, ${DB_NOW}
+        WHERE ${NONE_NAMED}`
+    ).bind(...binds, told.refundId, told.amount, told.at, key));
+  }
+  statements.push(db.prepare(
+    `INSERT INTO payment_refund_problems (event_key, payment_id, provider, provider_refund_id, code, recorded_at)
+     SELECT ?6, NULL, ?2, ?7, 'unknown_payment', ${DB_NOW}
+      WHERE ${NONE_NAMED}
+        AND NOT EXISTS (SELECT 1 FROM payment_refund_problems WHERE event_key = ?6 AND code = 'unknown_payment' AND payment_id IS NULL)`
+  ).bind(...binds, key, told.refundId ? String(told.refundId).slice(0, 64) : null));
+  statements.push(db.prepare(
+    `SELECT EXISTS (SELECT 1 FROM payment_refunds WHERE key = ?1) AS taken,
+            NOT ${NONE_NAMED} AS named`
+  ).bind(...binds));
+  const results = await db.batch(statements);
+  const row = results[results.length - 1].results[0];
+  if (row.taken) return true;
+  // A payment by these names arrived meanwhile: decide on the ordinary, serialized path.
+  if (row.named && !again) return recordRefund(env, provider, event, true);
+  console.error('refund not taken', 'unknown_payment', key, said.refundId ? 'kept' : '');
+  return false;
+}
+
 /** One problem with a refund message, for one named payment (or none), written once. */
 function problem(db, { key, code, provider, refundId, paymentId }) {
   return db.prepare(
@@ -167,7 +218,7 @@ export const REFUNDS_JSON = `(SELECT json_group_array(json_object('key', r.key, 
    payment it named. A refund id alone explains nothing, above all not another payment's
    problem (round 63, P4-63-02). Everything else needs its own exact resolution: a candidate
    that agreed with the ledger row in every figure and identity (late-refunds.js). */
-const EXPLAINED = `((x.code IN ('not_completed', 'not_yet') AND x.payment_id IS NOT NULL AND EXISTS (
+const EXPLAINED = `((x.code = 'not_completed' AND x.payment_id IS NOT NULL AND EXISTS (
       SELECT 1 FROM payment_refunds r WHERE r.provider = x.provider AND r.provider_refund_id = x.provider_refund_id
         AND r.payment_id = x.payment_id))
   OR EXISTS (SELECT 1 FROM refund_problem_resolutions z
