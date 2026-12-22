@@ -205,7 +205,20 @@ test('a time still ahead of our clock is not taken, and asked for again', async 
   const event = refundEvent({ paymentId: 'pay-1', amount: 650, at: new Date(Date.now() + 60000).toISOString() });
   assert.equal((await hook(env, event)).status, 503);
   assert.deepEqual([payment(env), problems(env), (await report(env)).orders[0].refunds.complete], [['captured', 0], ['not_yet'], false]);
+  // Told again with ANOTHER time: taken at the time now told, but the first telling's figures
+  // disagree with it, so the order stays incomplete until someone looks (KBOSS round 64,
+  // P4-64-02). A retry with the same time is complete (late-capture-refunds.test.js).
   event.resource.update_time = new Date(Date.now() - 1000).toISOString();
+  assert.equal((await hook(env, event)).status, 200);
+  assert.deepEqual([payment(env), (await report(env)).orders[0].refunds.complete], [['partially_refunded', 650], false]);
+});
+
+test('a time a moment ahead, told again unchanged once it has come, is taken and complete', async (t) => {
+  const env = setUp(t);
+  pay(env);
+  const event = refundEvent({ paymentId: 'pay-1', amount: 650, at: new Date(Date.now() + 1500).toISOString() });
+  assert.equal((await hook(env, event)).status, 503);
+  await new Promise((r) => setTimeout(r, 1700));
   assert.equal((await hook(env, event)).status, 200);
   assert.deepEqual([payment(env), (await report(env)).orders[0].refunds.complete], [['partially_refunded', 650], true]);
 });
