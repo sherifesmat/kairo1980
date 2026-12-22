@@ -37,12 +37,12 @@ const SAUCES = {
 
 test('with no saved setup, the menu offers what it always did', async () => {
   const q = await pickup({ 'hawawshy|beilagen-sandwich=salata-baladi': 1 });
-  assert.equal(q.subtotal, 1800 + 600);
+  assert.equal(q.subtotal, 1700 + 600);
 });
 
 test('a saved setup is the whole setup: new groups offered, the old ones gone', async () => {
   const q = await pickup({ 'hawawshy|saucen=tomatensauce': 1 }, SAUCES);
-  assert.equal(q.subtotal, 1800 + 250);
+  assert.equal(q.subtotal, 1700 + 250);
   assert.equal(q.lines[0].name, 'Hawawshy + Tomatensauce');
   // The menu's own group is not offered any more…
   await assert.rejects(pickup({ 'hawawshy|beilagen-sandwich=salata-baladi': 1 }, SAUCES),
@@ -60,7 +60,7 @@ test('what a Menü includes is not the admin setup’s to change', async () => {
     dishes: { 'hawawshy-menue': ['menue-getraenk'] }
   };
   const q = await pickup({ 'hawawshy-menue|menue-getraenk=fritz-kola-0-33-l': 1 }, hijack);
-  assert.equal(q.subtotal, 2300);
+  assert.equal(q.subtotal, 2400);
   await assert.rejects(pickup({ 'hawawshy-menue|menue-getraenk=tomatensauce': 1 }, hijack),
     (e) => e.code === 'invalid_choice');
 });

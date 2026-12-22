@@ -39,23 +39,23 @@ test('an override is what the till charges', async () => {
 });
 
 test('a bowl is its base plus its topping, each set on its own', async () => {
-  // Defaults: 9,00 base + 8,50 Kebda.
-  assert.equal((await pickup({ 'kairo-bowl|basis=reis|topping=kebda': 1 })).subtotal, 1750);
+  // Defaults: 8,00 base + 8,50 Kebda.
+  assert.equal((await pickup({ 'kairo-bowl|basis=reis|topping=kebda': 1 })).subtotal, 1650);
   const prices = { 'kairo-bowl:nudeln': 1000, 'kairo-bowl:kebda': 950 };
   assert.equal((await pickup({ 'kairo-bowl|basis=nudeln|topping=kebda': 1 }, { prices })).subtotal, 1000 + 950);
-  assert.equal((await pickup({ 'kairo-bowl|basis=reis|topping=kebda': 1 }, { prices })).subtotal, 900 + 950);
+  assert.equal((await pickup({ 'kairo-bowl|basis=reis|topping=kebda': 1 }, { prices })).subtotal, 800 + 950);
   assert.equal((await pickup({ 'kairo-bowl|basis=nudeln|topping=soguk': 1 }, { prices })).subtotal, 1000 + 850);
 });
 
 test('an extra follows its own dish: change Salata Baladi, every "+ Salata" moves', async () => {
   const q = await pickup({ 'hawawshy|beilagen-sandwich=salata-baladi': 1 }, { prices: { 'salata-baladi': 650 } });
-  assert.equal(q.subtotal, 1800 + 650);
+  assert.equal(q.subtotal, 1700 + 650);
 });
 
 test('a Menü drink stays included whatever the drink now costs', async () => {
   const q = await pickup({ 'hawawshy-menue|menue-getraenk=fritz-kola-0-33-l': 1 },
     { prices: { 'fritz-kola-0-33-l': 450 } });
-  assert.equal(q.subtotal, 2300);
+  assert.equal(q.subtotal, 2400);
 });
 
 test('an override for something the menu does not price is inert', () => {

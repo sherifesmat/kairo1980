@@ -31,7 +31,7 @@ test('the published menu comes through whole: read, written back, the same page'
   // Two bottles whose label nobody has read yet: enough to show the page, not to send a menu.
   assert.deepEqual(M.faultsIn(doc, { asking: true }), []);
   assert.deepEqual(M.faultsIn(doc).map((f) => f.code), ['caffeine', 'caffeine']);
-  assert.equal(doc.categories.flatMap((c) => c.dishes).length, 32);
+  assert.equal(doc.categories.flatMap((c) => c.dishes).length, 34);
   const again = M.withMenu(page, M.menuMarkup(doc));
   const was = pieces(page);
   const now = pieces(again);

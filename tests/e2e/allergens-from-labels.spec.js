@@ -14,7 +14,7 @@ const switchTo = (page, label) => page.evaluate((text) => {
 
 test('the chocolate cake is declared from its label: gluten, egg, milk', async ({ page }) => {
   await page.goto('/?lang=de');
-  await expect(codes(page, 'schokoladentoertchen')).toHaveText('a,c,g');
+  await expect(codes(page, 'schokoladentoertchen')).toHaveText('a1,c,g');
   await expect(codes(page, 'schokoladentoertchen')).toHaveAttribute('aria-label', 'Allergene: Weizen, Eier, Milch');
   await expect(legendItem(page, 'c')).toHaveText('c Eier');
 });
@@ -40,8 +40,8 @@ test('two nuts on one menu are told apart, dish by dish: no letter stands for bo
     await route.fulfill({ response, body });
   });
   await page.goto('/?lang=de');
-  await expect(codes(page, 'koshary')).toHaveText('a,h1');
-  await expect(codes(page, 'sakalans')).toHaveText('a,g,h2,k');
+  await expect(codes(page, 'koshary')).toHaveText('a1,h1');
+  await expect(codes(page, 'sakalans')).toHaveText('a1,g,h2,k');
   await expect(legendItem(page, 'h1')).toHaveText('h1 Schalenfrüchte (Mandeln)');
   await expect(legendItem(page, 'h2')).toHaveText('h2 Schalenfrüchte (Walnüsse)');
 });
@@ -55,14 +55,14 @@ test('the cake maker\'s trace warning is in the legend, under the clean dish nam
   await expect(line).toHaveText(/^Schokoladentörtchen — /);
   await expect(line).toContainText('Sellerie');
   await expect(line).toContainText('Erdnüsse');
-  await expect(line).not.toContainText('a,c,g');
+  await expect(line).not.toContainText('a1,c,g');
 
   await switchTo(page, 'EN');
   await expect(line).toHaveText(/^Schokoladentörtchen — /);
   await expect(line).toContainText('celery');
   await expect(line).toContainText('peanuts');
   await expect(line).not.toContainText('Sellerie');
-  await expect(line).not.toContainText('a,c,g');
+  await expect(line).not.toContainText('a1,c,g');
 
   // The open-kitchen note is a different statement and stays as it was.
   await expect(page.locator('#allergenLegend .legend-note')).toContainText('open kitchen');
@@ -70,10 +70,10 @@ test('the cake maker\'s trace warning is in the legend, under the clean dish nam
 
 /* Kontrollbericht 08.10.2026 / Anordnung Nr. 31: the cereal is named (Weizen, not "Gluten"),
    and additives are declared on the same page, in the § 5 LMZDV wording. */
-test('the gluten cereal is named as wheat, and the drinks declare their additives', async ({ page }) => {
+test('the gluten cereals are named as wheat and barley, and the drinks declare their additives', async ({ page }) => {
   await page.goto('/');
   const legend = page.locator('#allergenLegend');
-  await expect(legend.locator('.legend-item', { hasText: /^a / })).toHaveText('a Weizen');
+  await expect(legend.locator('.legend-item', { hasText: /^a1 / })).toHaveText('a1 Weizen');
   await expect(legend).not.toContainText('a Gluten');
   await expect(legend.locator('.legend-additives')).toContainText('stehen direkt am Gericht oder Getränk');
   await expect(page.locator('.mitem[data-item="fritz-kola-0-33-l"] .madditives')).toHaveText('mit Farbstoff.');

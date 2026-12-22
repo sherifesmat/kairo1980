@@ -94,14 +94,14 @@ KAIRO 1980 bringt moderne ägyptische Küche nach Hockenheim: Koshary, Hummus, B
 
 ### Long (Google Business Profile, max 750 characters)
 ```
-KAIRO 1980 ist ein ägyptisches Restaurant und Lieferservice in Hockenheim. Wir kochen die Gerichte, mit denen viele Ägypter aufgewachsen sind: Koshary, das Nationalgericht aus Linsen, Reis und Pasta, cremiges Hummus, rauchiges Baba Ghanough, herzhaftes Hawawshy aus dem Ofen und Klassiker der ägyptischen Straßenküche. Jedes Gericht wird erst nach Ihrer Bestellung frisch zubereitet, mit hausgemachten Saucen und ohne Fertigprodukte. Ein großer Teil der Karte ist vegan oder vegetarisch.
+KAIRO 1980 ist ein ägyptisches Restaurant und Lieferservice in Hockenheim. Wir kochen die Gerichte, mit denen viele Ägypter aufgewachsen sind: Koshary, das Nationalgericht aus Linsen, Reis und Pasta, cremiges Hummus, rauchiges Baba Ghanough, herzhaftes Hawawshy aus dem Ofen und Klassiker der ägyptischen Straßenküche. Jedes Gericht wird erst nach Ihrer Bestellung frisch zubereitet, mit hausgemachten Saucen und viel Handarbeit. Ein großer Teil der Karte ist vegan oder vegetarisch.
 
 Wir liefern in über 30 Orte rund um Hockenheim, darunter Schwetzingen, Ketsch, Walldorf, Wiesloch, Heidelberg, Mannheim und Speyer. Abholung ist ebenfalls möglich. Für Büros und Firmen bieten wir Catering für Meetings und Team-Lunches an.
 ```
 
 ### English (for platforms serving both languages)
 ```
-KAIRO 1980 is an Egyptian restaurant and delivery service in Hockenheim. We cook the dishes many Egyptians grew up with: Koshary, the national dish of lentils, rice and pasta, creamy hummus, smoky baba ghanough, oven-baked hawawshy and Egyptian street food classics. Every dish is prepared fresh after you order, with homemade sauces and no ready-made products. A large part of the menu is vegan or vegetarian. We deliver to more than 30 towns around Hockenheim and offer catering for offices and companies.
+KAIRO 1980 is an Egyptian restaurant and delivery service in Hockenheim. We cook the dishes many Egyptians grew up with: Koshary, the national dish of lentils, rice and pasta, creamy hummus, smoky baba ghanough, oven-baked hawawshy and Egyptian street food classics. Every dish is prepared fresh after you order, with homemade sauces and plenty of work by hand. A large part of the menu is vegan or vegetarian. We deliver to more than 30 towns around Hockenheim and offer catering for offices and companies.
 ```
 
 ---
@@ -254,12 +254,12 @@ Showcase, which expires by itself.
 
 German (493 characters):
 ```
-KAIRO 1980 kocht moderne ägyptische Küche in Hockenheim: Koshary, das Nationalgericht aus Linsen, Reis und Pasta, cremiges Hummus, rauchiges Baba Ghanough und Hawawshy aus dem Ofen. Jedes Gericht wird erst nach Ihrer Bestellung frisch zubereitet, mit hausgemachten Saucen und ohne Fertigprodukte. Ein großer Teil der Karte ist vegan oder vegetarisch. Wir liefern in über 30 Orte im Rhein-Neckar-Kreis, von Schwetzingen und Ketsch bis Heidelberg und Mannheim. Abholung und Büro-Catering ebenso.
+KAIRO 1980 kocht moderne ägyptische Küche in Hockenheim: Koshary, das Nationalgericht aus Linsen, Reis und Pasta, cremiges Hummus, rauchiges Baba Ghanough und Hawawshy aus dem Ofen. Jedes Gericht wird erst nach Ihrer Bestellung frisch zubereitet, mit hausgemachten Saucen und viel Handarbeit. Ein großer Teil der Karte ist vegan oder vegetarisch. Wir liefern in über 30 Orte im Rhein-Neckar-Kreis, von Schwetzingen und Ketsch bis Heidelberg und Mannheim. Abholung und Büro-Catering ebenso.
 ```
 
 English (481 characters):
 ```
-KAIRO 1980 cooks modern Egyptian food in Hockenheim: Koshary, the national dish of lentils, rice and pasta, creamy hummus, smoky baba ghanough and oven-baked hawawshy. Every dish is prepared fresh after you order, with homemade sauces and no ready-made products. A large part of the menu is vegan or vegetarian. We deliver to more than 30 towns across the Rhein-Neckar area, from Schwetzingen and Ketsch to Heidelberg and Mannheim. Pickup at the restaurant and office catering too.
+KAIRO 1980 cooks modern Egyptian food in Hockenheim: Koshary, the national dish of lentils, rice and pasta, creamy hummus, smoky baba ghanough and oven-baked hawawshy. Every dish is prepared fresh after you order, with homemade sauces and plenty of work by hand. A large part of the menu is vegan or vegetarian. We deliver to more than 30 towns across the Rhein-Neckar area, from Schwetzingen and Ketsch to Heidelberg and Mannheim. Pickup at the restaurant and office catering too.
 ```
 
 Egyptian Arabic, if the account offers it — the site carries all three, and the
