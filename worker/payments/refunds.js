@@ -12,9 +12,11 @@
 
 import { DB_NOW } from '../admin/fulfilment.js';
 import { get, getByCapture, getByProviderOrder } from './store.js';
+import { CAPTURED_FOR_REFUNDS, keepCandidate, candidateWorthy } from './late-refunds.js';
 
-/* When the payment was captured, as this site wrote it down. */
-const CAPTURED = "strftime('%Y-%m-%dT%H:%M:%fZ', p.captured_at)";
+/* When the payment was captured, as far as a refund is concerned: the provider's proof where
+   there is one, else when this site wrote it down (round 62 B.3; trigger of migration 0015). */
+const CAPTURED = CAPTURED_FOR_REFUNDS;
 const DB_DAYS_AGO = (days) => `strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${days} days')`;
 
 /** The payment a message is about: every name it gives must mean the same one. One name alone
@@ -48,6 +50,15 @@ export async function recordRefund(env, provider, event) {
   const key = `${provider.name}:${event.id}`;
   const { found, code: unsure } = await paymentNamed(env.DB, provider, provider.identifyEvent(event), told.captureId);
   const payment = found[0];
+  const ids = provider.identifyEvent(event);
+  // Its own figures, kept before the provider is answered, for a capture written later or
+  // proven later to take (round 62 B.3). Never for a payment named two ways.
+  const keep = async () => {
+    if (candidateWorthy(told) && unsure !== 'conflict') {
+      await keepCandidate(env.DB, { key, provider: provider.name, told, ids: found.length === 1
+        ? { paymentId: found[0].id, providerOrderId: found[0].provider_order_id ?? ids.providerOrderId } : ids });
+    }
+  };
   const note = async (code) => {
     for (const p of found.length ? found : [null]) {
       await noteProblem(env.DB, { key, code, provider: provider.name, refundId: told.refundId, paymentId: p?.id ?? null });
@@ -55,7 +66,7 @@ export async function recordRefund(env, provider, event) {
   };
 
   // Kept, and asked for again: the payment, or its capture, may still be on its way here.
-  if (unsure === 'unknown_payment') { await note(unsure); return false; }
+  if (unsure === 'unknown_payment') { await keep(); await note(unsure); return false; }
   if (unsure === 'conflict') { await note(unsure); return true; }
   if (told.reversal) { await note('reversed'); return true; }
   if (!told.completed) { await note('not_completed'); return true; }
@@ -83,7 +94,7 @@ export async function recordRefund(env, provider, event) {
           AND NOT EXISTS (SELECT 1 FROM payment_events e WHERE e.event_key = ?1)`
     ).bind(`${provider.name}:refund:${told.refundId}`, JSON.stringify({ event: event.id }), provider.name, told.refundId),
     env.DB.prepare(
-      `SELECT r.payment_id, r.amount, r.at, p.status, p.captured_at, p.capture_id,
+      `SELECT r.payment_id, r.amount, r.at, p.status, p.captured_at, p.capture_id, p.provider_captured_at,
               ?4 < ${CAPTURED} AS before_capture, ?4 > ${DB_NOW} AS ahead
          FROM payments p LEFT JOIN payment_refunds r ON r.provider = ?2 AND r.provider_refund_id = ?3
         WHERE p.id = ?1`
@@ -97,11 +108,18 @@ export async function recordRefund(env, provider, event) {
     return true;
   }
   if (!row.captured_at || row.capture_id === null) {
+    await keep();
     await note('not_captured');
     // The capture's own message may still be on its way: then this one is wanted again.
     return !['created', 'approved', 'pending', 'captured'].includes(row.status);
   }
-  if (row.before_capture) { await note('bad_refund'); return true; }
+  // Before the capture as this site wrote it, with no proof of the provider's own time: kept,
+  // so a later proof of that capture can take it. Before a proven time it never can.
+  if (row.before_capture) {
+    if (row.provider_captured_at === null) await keep();
+    await note('bad_refund');
+    return true;
+  }
   // Ahead of our clock: a moment from now it is not, and a year from now it never was.
   if (row.ahead) { await note('not_yet'); return false; }
   await note('too_much');
@@ -123,8 +141,10 @@ export const REFUNDS_JSON = `(SELECT json_group_array(json_object('key', r.key, 
   FROM (SELECT key, amount, at FROM payment_refunds WHERE payment_id = p.id ORDER BY at, key) r)`;
 
 /* A message that came too early says nothing any more once its refund is written down. */
-const EXPLAINED = `(x.code IN ('unknown_payment', 'not_captured', 'not_completed', 'not_yet') AND EXISTS (
-      SELECT 1 FROM payment_refunds r WHERE r.provider = x.provider AND r.provider_refund_id = x.provider_refund_id))`;
+const EXPLAINED = `((x.code IN ('unknown_payment', 'not_captured', 'not_completed', 'not_yet') AND EXISTS (
+      SELECT 1 FROM payment_refunds r WHERE r.provider = x.provider AND r.provider_refund_id = x.provider_refund_id))
+  OR EXISTS (SELECT 1 FROM refund_problem_resolutions z
+      WHERE z.event_key = x.event_key AND z.code = x.code AND z.payment_id = x.payment_id))`;
 
 /** Whether those are all of it: they add up to what the payment says went back, and nothing the
  *  provider said about this payment is still unexplained. A refund that was first told too early

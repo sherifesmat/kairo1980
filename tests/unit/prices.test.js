@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { quote, priceOf } from '../../worker/pricing.js';
 import { parseMenu } from '../../worker/site-data.js';
-import { normalisePrices } from '../../worker/settings.js';
+import { normalisePrices, PRICE_MIN, PRICE_MAX } from '../../worker/settings.js';
+import { LIMITS } from '../../worker/menu-document.js';
 import { withPrices, liveETag } from '../../worker/page-render.js';
 import { parseEuro } from '../../worker/admin/prices.js';
 
@@ -77,7 +78,7 @@ test('money is not guessed when the settings cannot be read', async () => {
 test('stored overrides are cleaned on read', () => {
   assert.deepEqual(normalisePrices({
     hummus: 1050, 'kairo-bowl:kebda': 1850,
-    free: 0, tiny: 49, huge: 50001, cents: 10.5, text: '9,50', 'Bad Id': 900, 'a:b:c': 900
+    free: 0, huge: 100000, cents: 10.5, text: '9,50', 'Bad Id': 900, 'a:b:c': 900
   }), { hummus: 1050, 'kairo-bowl:kebda': 1850 });
   assert.deepEqual(normalisePrices(['hummus']), {});
   assert.deepEqual(normalisePrices(null), {});
@@ -141,4 +142,32 @@ test('a price is typed the way a German writes one', () => {
   for (const bad of ['', 'abc', '9,505', '-3', '1.000,00', '9,,5', '1e3']) {
     assert.equal(parseEuro(bad), null, bad);
   }
+});
+
+/* KBOSS PRODUCT round 62 B.5: one range with the menu KBOSS sends, so a price sent from KBOSS
+   is never dropped here, and an id the menu allows round-trips. */
+test('the price range is the menu document\'s, at both ends and just outside them', () => {
+  for (const cents of [1, 49, 50, 50000, 50001, 99999]) {
+    assert.deepEqual(normalisePrices({ hummus: cents }), { hummus: cents }, `${cents} was dropped`);
+  }
+  for (const bad of [0, 100000, -1, 1.5, '950']) {
+    assert.deepEqual(normalisePrices({ hummus: bad }), {}, `${bad} was taken`);
+  }
+  assert.equal(PRICE_MAX, LIMITS.price);
+  assert.equal(PRICE_MIN, 1);
+});
+
+test('a dish and option id as long as the menu allows is kept', () => {
+  const dish = 'd' + 'a'.repeat(LIMITS.id - 1);
+  const option = 'o' + 'b'.repeat(LIMITS.optionId - 1);
+  const id = `${dish}:${option}`;
+  assert.deepEqual(normalisePrices({ [id]: 950 }), { [id]: 950 });
+  assert.deepEqual(normalisePrices({ [id + 'x']: 950 }), {});
+});
+
+test('a price is typed from 0,01 to 999,99 and nothing beyond', () => {
+  assert.equal(parseEuro('0,01'), 1);
+  assert.equal(parseEuro('999,99'), 99999);
+  assert.equal(parseEuro('1000'), null);
+  assert.equal(parseEuro('9,505'), null);
 });

@@ -236,3 +236,21 @@ that is kept in `payment_refund_problems` and changes no figure: the orders repo
 `refunds.complete: false` for that order. Where the payment or its capture is not written down
 here yet, PayPal is asked to send it again (503), and the problem is explained once the refund
 is recorded.
+
+## A refund that went back before its capture was written (KBOSS PRODUCT round 62 B.3)
+
+`payments.captured_at` is when this site wrote the capture down, and keeps that meaning.
+`provider_captured_at` (migration 0015) is PayPal's own completion time of that capture, kept
+only when PayPal said it of that capture (a COMPLETED capture's `update_time`, with its zone),
+written once. A refund is checked against the proven time where there is one and against the
+recorded time where there is none, in `refunds.js` and in the database trigger alike.
+
+A verified completed refund that cannot be taken yet (payment unknown, not captured, or before
+the capture as recorded with no proof) is kept in `refund_candidates`, its own figures only,
+before PayPal is answered. Writing a capture (browser, webhook and sweep share `settle`), or
+proving one already written (`proveCapture`, from a read of the same capture), takes the
+candidates of that capture in the same D1 batch, by every identifier, within the budget, never
+ahead of the clock, and appends one `refund_problem_resolutions` row for exactly the problem
+each one was. A payment that a capture finds already (partly) given back is not announced as
+paid. `tools/late-refund-candidates.mjs` keeps candidates for older problems from their own
+logged verified event, dry run first; a problem without that evidence stays a problem.

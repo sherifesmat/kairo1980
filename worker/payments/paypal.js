@@ -21,6 +21,7 @@
 
 import { toAmount } from '../pricing.js';
 import { ProviderError } from './errors.js';
+import { provenCaptureTime } from './late-refunds.js';
 
 const LIVE = 'https://api-m.paypal.com';
 const SANDBOX = 'https://api-m.sandbox.paypal.com';
@@ -194,6 +195,8 @@ function readOrder(order) {
     status: order.status,                       // CREATED|APPROVED|COMPLETED|VOIDED|PAYER_ACTION_REQUIRED
     captureId: capture?.id || null,
     captureStatus: capture?.status || null,     // COMPLETED|PENDING|DECLINED
+    // When PayPal completed the capture, by its own clock (KBOSS round 62 B.3); else null.
+    providerCapturedAt: provenCaptureTime(capture),
     // Why it is pending: PENDING_REVIEW means PayPal is holding the money.
     captureReason: capture?.status_details?.reason || null,
     authorizationId: authorization?.id || null,
@@ -297,6 +300,7 @@ export function identifyEvent(event) {
       ? resource.id
       : (resource.supplementary_data?.related_ids?.order_id || null),
     captureId: event.event_type?.startsWith('PAYMENT.CAPTURE') ? resource.id : null,
+    providerCapturedAt: event.event_type === 'PAYMENT.CAPTURE.COMPLETED' ? provenCaptureTime(resource) : null,
     amount: resource.amount ? Math.round(parseFloat(resource.amount.value) * 100) : null
   };
 }

@@ -764,6 +764,15 @@ function announcePaid(env, ctx, payment) {
   return sending;
 }
 
+/** "Paid online" is said of a payment that is captured and nothing else: a capture that took
+ *  refunds waiting for it in the same batch (round 62 B.3) is not money the kitchen can cook
+ *  for, and is left to the restaurant to look at instead of announced as paid in full. */
+function announceIfPaid(env, ctx, payment) {
+  if (payment?.status === 'captured' && payment.refunded_amount === 0) return announcePaid(env, ctx, payment);
+  console.error('captured with money already given back, not announced', payment?.id, payment?.status);
+  return Promise.resolve();
+}
+
 /** Turn a provider capture/read into a stored state. Shared by the browser
  *  path, the webhook path and the reconciliation path so all three can never
  *  interpret the same facts differently. */
@@ -811,9 +820,16 @@ async function applyCaptureResult(env, payment, result, source, ctx, mine = 0) {
       console.error('amount mismatch', payment.id, result.amount, payment.amount);
       return store.get(env.DB, payment.id);
     }
-    const settled = await store.settle(env.DB, payment.id, 'captured', common);
+    const settled = await store.settle(env.DB, payment.id, 'captured', {
+      ...common, providerCapturedAt: result.providerCapturedAt
+    });
+    // A capture already written without the provider's time is proven by this read of the
+    // same capture, never by another (round 62 B.3).
+    if (!settled.changed && result.providerCapturedAt) {
+      await store.proveCapture(env.DB, payment.id, result.captureId, result.providerCapturedAt);
+    }
     const after = await store.get(env.DB, payment.id);
-    if (settled.changed) await announcePaid(env, ctx, after);
+    if (settled.changed) await announceIfPaid(env, ctx, after);
     return after;
   }
 
@@ -1021,13 +1037,17 @@ async function handleEvent(env, provider, event) {
       const settled = await store.settle(env.DB, payment.id, 'captured', {
         source: 'webhook',
         captureId: ids.captureId,
+        providerCapturedAt: ids.providerCapturedAt,
         eventKey: `${provider.name}:captured:${event.id}`,
         payload: { event: event.id }
       });
+      if (!settled.changed && ids.providerCapturedAt) {
+        await store.proveCapture(env.DB, payment.id, ids.captureId, ids.providerCapturedAt);
+      }
       // Already inside the webhook's own waitUntil, so this is awaited rather
       // than handed to another one. This is the path that matters most: it
       // fires whether or not the guest's browser ever came back.
-      if (settled.changed) await announcePaid(env, null, await store.get(env.DB, payment.id));
+      if (settled.changed) await announceIfPaid(env, null, await store.get(env.DB, payment.id));
       return;
     }
 

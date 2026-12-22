@@ -9,6 +9,7 @@
    told the payment is already captured rather than capturing it twice. */
 
 import { menuStands } from '../pricing.js';
+import { candidatesFor, takeStatements } from './late-refunds.js';
 
 const TERMINAL = ['captured', 'refunded', 'partially_refunded', 'cancelled'];
 
@@ -125,17 +126,31 @@ export async function settle(db, id, status, fields = {}) {
   put('payer_id', fields.payerId);
   put('failure_code', fields.failureCode);
   put('failure_message', fields.failureMessage);
-  if (status === 'captured') { binds.push(ts); set.push(`captured_at = ?${binds.length}`); }
+  if (status === 'captured') {
+    binds.push(ts); set.push(`captured_at = ?${binds.length}`);
+    // The provider's own completion time, only where it said one (round 62 B.3); written once.
+    if (fields.providerCapturedAt) {
+      binds.push(fields.providerCapturedAt);
+      set.push(`provider_captured_at = COALESCE(provider_captured_at, ?${binds.length})`);
+    }
+  }
 
   const placeholders = from.map((_, i) => `?${binds.length + i + 1}`).join(',');
   /* `inFlight`: written only while no more captures are on their way than the
      caller's own (0, or 1 from inside an admitted capture). A decline beside
      another capture in flight is not "no money" (DP-26-01). */
   const alone = Number.isInteger(fields.inFlight) ? ` AND captures_in_flight <= ${fields.inFlight}` : '';
-  const result = await db.prepare(
+  const update = db.prepare(
     `UPDATE payments SET ${set.join(', ')}
       WHERE id = ?1 AND status IN (${placeholders || "''"})${alone}`
-  ).bind(...binds, ...from).run();
+  ).bind(...binds, ...from);
+  // A capture takes the refunds that were waiting for it in the same batch: there is never a
+  // moment with the capture written and its refund not (round 62 B.3).
+  const waiting = status === 'captured'
+    ? await candidatesFor(db, before.provider, fields.captureId ?? before.capture_id) : [];
+  const [result] = waiting.length
+    ? await db.batch([update, ...takeStatements(db, id, waiting)])
+    : [await update.run()];
 
   const changed = (result.meta?.changes || 0) > 0;
   if (changed) {
@@ -153,6 +168,21 @@ export async function settle(db, id, status, fields = {}) {
   }
 
   return { changed, payment: await get(db, id) };
+}
+
+/** A capture written before its provider's time was known, proven later by a read of the same
+ *  capture: the time is written once, and the refunds that waited for that proof are taken in
+ *  the same batch. Nothing else about the payment changes. */
+export async function proveCapture(db, id, captureId, providerCapturedAt) {
+  const before = await get(db, id);
+  if (!before || !captureId || !providerCapturedAt || before.capture_id !== captureId) return false;
+  const prove = db.prepare(
+    `UPDATE payments SET provider_captured_at = ?3
+      WHERE id = ?1 AND capture_id = ?2 AND provider_captured_at IS NULL`
+  ).bind(id, captureId, providerCapturedAt);
+  const waiting = await candidatesFor(db, before.provider, captureId);
+  const [result] = await db.batch([prove, ...takeStatements(db, id, waiting)]);
+  return (result.meta?.changes || 0) > 0;
 }
 
 /** Insert an event. A duplicate event_key is the point of the table, not a

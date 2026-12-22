@@ -70,7 +70,7 @@ const order = async (env, menu, path = '/api/orders/announce') => {
 
 const ADDONS = { groups: { neu: { de: 'Neu', en: 'New', ar: 'جديد', max: 1, refs: ['wasser'] } }, dishes: { leberteller: ['neu'] } };
 const DAMAGED = {
-  prices: ['{"linsensuppe":', '[]', 'null', '{"linsensuppe":650,"cola":"4,00"}', '{"linsensuppe":3}', '{"Linsen Suppe":650}'],
+  prices: ['{"linsensuppe":', '[]', 'null', '{"linsensuppe":650,"cola":"4,00"}', '{"linsensuppe":0}', '{"linsensuppe":100000}', '{"Linsen Suppe":650}'],
   addons: ['{', 'null', '{"groups":{}}', JSON.stringify({ ...ADDONS, dishes: { leberteller: ['weg'] } }),
     JSON.stringify({ ...ADDONS, dishes: { leberteller: 'neu' } }), JSON.stringify({ ...ADDONS, dishes: { 'Leber Teller': ['neu'] } }),
     JSON.stringify({ groups: { neu: { ...ADDONS.groups.neu, refs: ['wasser', 7] } }, dishes: {} })],

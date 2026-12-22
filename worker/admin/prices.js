@@ -25,6 +25,7 @@
 
 import { layout, esc, newNonce, adminHeaders, menuMoved, menuDamaged } from './pages.js';
 import { readSettings, writePrices, menuBase, baseOf, PRICES, PRICE_MIN, PRICE_MAX } from '../settings.js';
+import { inForce, faultsIn } from '../menu-document.js';
 import { menu } from '../site-data.js';
 import { priceOf } from '../pricing.js';
 
@@ -130,6 +131,18 @@ export async function save(request, env) {
     }
   }
 
+  // With the menu KBOSS sent, the new prices must still make a menu the till can sell: a
+  // dish with every extra at its dearest must stay a line the order can carry (KBOSS PRODUCT
+  // round 62 B.5). Refused whole before anything is saved, never published broken.
+  const sent = settings.menu?.document;
+  if (!errors.length && sent) {
+    const faults = faultsIn(inForce(sent, next, settings.addons ?? null).document);
+    for (const f of faults) {
+      const id = String(f.at || '').split('/')[0];
+      if (!errors.includes(id)) errors.push(id || 'menu');
+    }
+  }
+
   if (errors.length) {
     const nonce = newNonce();
     return new Response(render({ nonce, groups, prices, values, errors, base: menuBase(settings), saved: null }), {
@@ -182,7 +195,7 @@ what that dish costs, so change the dish itself.</div>
 
 ${saved === '1' ? '<p class="msg">Saved. Live now.</p>' : ''}
 ${errors.length ? `<p class="err"><b>Nothing was saved.</b> ${errors.length} price(s) marked in red
-  are not a price between ${euro(PRICE_MIN)} € and ${euro(PRICE_MAX)} € — write them like 9,50.</p>` : ''}
+  are not a price between ${euro(PRICE_MIN)} € and ${euro(PRICE_MAX)} €, or make a dish with all its extras dearer than an order can carry — write them like 9,50.</p>` : ''}
 
 <form method="post" action="/admin/prices">
   <input type="hidden" name="menu" value="${base}">

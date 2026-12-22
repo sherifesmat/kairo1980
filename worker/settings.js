@@ -33,7 +33,7 @@
 
 import { CONFIG } from './site-data.js';
 import { dayOf, nextMidnight, nextTimeOfDay, instantOf } from './berlin.js';
-import { sentMenu, canonicalJson } from './menu-document.js';
+import { sentMenu, canonicalJson, LIMITS } from './menu-document.js';
 
 export const ORDERING = 'ordering';
 export const HOURS = 'hours';
@@ -516,18 +516,22 @@ export function baseOf(form) {
 
 
 /* --- prices the restaurant has changed ------------------------------------
-   Whole cents, from 0,50 € to 500,00 €. Anything else is dropped on read as
+   Whole cents, from 0,01 € to 999,99 €: the same range as the menu KBOSS sends
+   (menu-document.js LIMITS.price; KBOSS PRODUCT round 62 B.5), so a price sent
+   from KBOSS can be edited here unchanged. Anything else is dropped on read as
    well as refused on save: the row may have been written by an older version
-   of this file, and a value that is not a price must not become one. */
-export const PRICE_MIN = 50;
-export const PRICE_MAX = 50000;
+   of this file, and a value that is not a price must not become one. An id is
+   a dish, or a dish and one of its options, as long as the menu allows. */
+export const PRICE_MIN = 1;
+export const PRICE_MAX = LIMITS.price;
 const PRICE_ID = /^[a-z0-9-]+(?::[a-z0-9-]+)?$/;
+export const PRICE_ID_MAX = LIMITS.id + 1 + LIMITS.optionId;
 
 export function normalisePrices(value) {
   const out = {};
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
   for (const [id, cents] of Object.entries(value)) {
-    if (!PRICE_ID.test(id) || id.length > 80) continue;
+    if (!PRICE_ID.test(id) || id.length > PRICE_ID_MAX) continue;
     if (!Number.isInteger(cents) || cents < PRICE_MIN || cents > PRICE_MAX) continue;
     out[id] = cents;
   }
