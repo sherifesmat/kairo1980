@@ -726,8 +726,9 @@
     var canvas = make('canvas', 'festive-canvas', el);
     canvas.setAttribute('aria-hidden', 'true');
     var text = words(el, now);
-    var name = document.createElement('div');
-    name.className = 'festive-name'; name.textContent = 'KAIRO 1980';
+    var name = document.createElement('img');
+    name.className = 'festive-name'; name.alt = 'KAIRO 1980'; name.width = 680; name.height = 505;
+    name.src = 'images/logo-night.webp'; // the original logo with light letters, for the dark scenes
     text.box.insertBefore(name, text.box.firstChild);
     var enter = make('button', 'festive-enter', el);
     enter.type = 'button'; enter.textContent = WORDS[lang()].enter;
