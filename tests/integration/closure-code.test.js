@@ -12,7 +12,7 @@ const MENU = { koshari: { price: 1450, name: 'Koshari' } };
 const BACK = { date: '2026-12-27', time: '18:00' };
 const ORDER = { items: { koshari: 2 }, type: 'pickup', business: false, time: '27.12.2026, 18:00', when: BACK,
                 name: 'Test Gast', phone: '+49 000 0000000' };
-const CODE = 'KAIRO20';
+const CODE = 'XMAS20';
 const DURING = '2026-12-25T12:00:00+01:00';
 
 function world(t, now, holiday = { from: '2026-12-24', until: '2026-12-27', theme: 'christmas' }) {
@@ -38,7 +38,7 @@ const id = () => crypto.randomUUID();
 
 test('during the closure, for after it: 20 % in all, never 30, however it is typed', async (t) => {
   const w = world(t, DURING);
-  for (const code of [CODE, ' kairo20 ']) {
+  for (const code of [CODE, ' xmas20 ']) {
     const r = await w.send('/api/orders/announce', { ...ORDER, code, checkoutId: id() });
     assert.equal(r.status, 200, JSON.stringify(r.body));
   }

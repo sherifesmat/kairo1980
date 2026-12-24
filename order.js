@@ -3952,7 +3952,7 @@
   function loadPay(done) {
     if (window.KairoPay) { done(true); return; }
     var script = document.createElement('script');
-    script.src = 'pay.js?v=festive-2';
+    script.src = 'pay.js?v=festive-3';
     script.onload = function () { done(!!window.KairoPay); };
     script.onerror = function () { done(false); };
     document.head.appendChild(script);
@@ -5420,7 +5420,7 @@
       if (festiveAsked) return;
       festiveAsked = true;
       var script = document.createElement('script');
-      script.src = '/festive.js?v=festive-2';
+      script.src = '/festive.js?v=festive-3';
       script.onload = function () { renderBands(); };
       document.head.appendChild(script);
       return;

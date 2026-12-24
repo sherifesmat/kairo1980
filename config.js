@@ -51,7 +51,7 @@ window.KAIRO_CONFIG = {
        the holiday saved at /admin is running, and only for an order whose
        chosen time is on or after the day we are back. worker/pricing.js decides;
        the basket mirrors it. null -> no code. (owner, 24.12.2026) */
-    closureCode: { code: 'KAIRO20', percent: 20, from: '2026-12-24', until: '2026-12-27' },
+    closureCode: { code: 'XMAS20', percent: 20, from: '2026-12-24', until: '2026-12-27' },
 
     // Optional better rate for company orders that are collected in person.
     // Currently OFF: one rate, 10 %, for every order placed through this site —
