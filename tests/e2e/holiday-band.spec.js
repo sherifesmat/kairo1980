@@ -349,7 +349,8 @@ test('the closure code: told on the band, 20 % instead of 10 %, and only for aft
   await codeDays(page, berlinToday(), back);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await expect(page.locator('.announce-holiday .announce-code')).toContainText('20 % auf Vorbestellungen: Code XMAS20');
+  await expect(page.locator('.announce-holiday .announce-code')).toHaveText(
+    `Nur bis ${dayMonth(plusDays(2))} vorbestellen und 20 % sparen: Code XMAS20`);
 
   await addItem(page, 'hummus', 2);
   await openBasket(page);
@@ -357,6 +358,7 @@ test('the closure code: told on the band, 20 % instead of 10 %, and only for aft
   const hint = page.locator('#cartCodeHint');
   await expect(off).toContainText('10 %');
   await expect(hint).toContainText('XMAS20');
+  await expect(hint).toContainText('Nur bis ' + dayMonth(plusDays(2)));
 
   await page.fill('#fCode', 'falsch');
   await expect(hint).toContainText('kennen wir leider nicht');

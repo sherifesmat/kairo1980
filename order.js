@@ -255,7 +255,7 @@
       offBackOn: 'Ab {date} sind wir wieder für Sie da.',
       offHolidayBackOn: 'Ab {date} sind wir, so Gott will, wieder für Sie da.',
       codeLabel: 'Rabattcode',
-      codeOffer: 'Mit dem Code {code} bekommen Sie {percent} % statt {normal} % Rabatt, wenn Sie jetzt für die Zeit ab {date} bestellen.',
+      codeOffer: 'Nur bis {last}: Mit dem Code {code} bekommen Sie {percent} % statt {normal} % Rabatt, wenn Sie jetzt für die Zeit ab {date} vorbestellen.',
       codeUnknown: 'Diesen Code kennen wir leider nicht.',
       codeNeedsTime: 'Code erkannt. Bitte wählen Sie oben eine Zeit ab {date}, dann gelten die {percent} %.',
       codeApplied: '✓ {percent} % Rabatt sind abgezogen (statt {normal} %).',
@@ -486,7 +486,7 @@
       offBackOn: 'We are back from {date}.',
       offHolidayBackOn: 'God willing, we will be back for you on {date}.',
       codeLabel: 'Discount code',
-      codeOffer: 'With the code {code} you get {percent}% off instead of {normal}% when you order now for {date} or later.',
+      codeOffer: 'Only until {last}: with the code {code} you get {percent}% off instead of {normal}% when you pre-order now for {date} or later.',
       codeUnknown: 'We do not know this code.',
       codeNeedsTime: 'Code accepted. Please pick a time from {date} above and the {percent}% applies.',
       codeApplied: '✓ {percent}% off is taken (instead of {normal}%).',
@@ -706,7 +706,7 @@
       offBackOn: 'هنرجع من {date}.',
       offHolidayBackOn: 'وإن شاء الله راجعين نستقبلكم يوم {date}.',
       codeLabel: 'كود الخصم',
-      codeOffer: 'بكود {code} تاخد خصم {percent} % بدل {normal} % لما تطلب دلوقتي لميعاد من {date}.',
+      codeOffer: 'لغاية {last} بس: بكود {code} تاخد خصم {percent} % بدل {normal} % لما تطلب دلوقتي لميعاد من {date}.',
       codeUnknown: 'الكود ده مش معروف عندنا.',
       codeNeedsTime: 'الكود مظبوط. اختار فوق ميعاد من {date} والخصم {percent} % يتحسب.',
       codeApplied: '✓ اتخصم {percent} % (بدل {normal} %).',
@@ -1903,6 +1903,12 @@
     var today = (now || berlinNow() || {}).iso;
     if (!offer || !today || today < offer.from || today >= offer.until) return null;
     return h.from && h.until && today >= h.from && today < h.until ? offer : null;
+  }
+
+  // The last day the code can be used: its own last day or the closure's, whichever is first.
+  function codeLastDay() {
+    var ends = [(CFG.order.closureCode || {}).until, (CFG.holiday || {}).until].filter(Boolean).sort();
+    return dayMonth(dayBefore(ends[0]));
   }
 
   // 'none' | 'unknown' | 'time' (right code, no time after the closure yet) | 'applied'
@@ -3209,7 +3215,7 @@
     host.textContent = !offer ? '' : fill(
       { none: L.codeOffer, unknown: L.codeUnknown, time: L.codeNeedsTime, applied: L.codeApplied }[state],
       { code: offer.code, percent: offer.percent, normal: CFG.order.directDiscountPercent,
-        date: dayMonth(CFG.holiday.until) });
+        date: dayMonth(CFG.holiday.until), last: codeLastDay() });
   }
 
   function paintSums() {
@@ -3952,7 +3958,7 @@
   function loadPay(done) {
     if (window.KairoPay) { done(true); return; }
     var script = document.createElement('script');
-    script.src = 'pay.js?v=festive-3';
+    script.src = 'pay.js?v=festive-4';
     script.onload = function () { done(!!window.KairoPay); };
     script.onerror = function () { done(false); };
     document.head.appendChild(script);
@@ -5229,6 +5235,7 @@
       holidayTo: dayMonth(dayBefore((CFG.holiday || {}).until)),
       holidayBack: dayMonth((CFG.holiday || {}).until),
       closureCode: (CFG.order.closureCode || {}).code,
+      closureCodeTo: codeLastDay(),
       closurePercent: (CFG.order.closureCode || {}).percent,
       // The two delivery rules as sentences, written from the same config the
       // basket applies. Wherever a page shows a minimum or a threshold it can
@@ -5420,7 +5427,7 @@
       if (festiveAsked) return;
       festiveAsked = true;
       var script = document.createElement('script');
-      script.src = '/festive.js?v=festive-3';
+      script.src = '/festive.js?v=festive-4';
       script.onload = function () { renderBands(); };
       document.head.appendChild(script);
       return;
