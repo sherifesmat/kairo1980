@@ -89,6 +89,9 @@ async function takeDown(page) {
   const clear = page.locator('.holiday button[name="mode"][value="clear"]');
   if (await clear.count()) await clear.click();
   await expect(page.locator('.holiday.on')).toHaveCount(0);
+  const greeting = page.locator('.holiday button[value="clear-greeting"]');
+  if (await greeting.count()) await greeting.click();
+  await expect(greeting).toHaveCount(0);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -316,8 +319,7 @@ test('a greeting for open days dresses the page and leaves the till alone', asyn
     await expect(band(page)).toBeHidden();
     await expect(page.locator('html')).not.toHaveAttribute('data-ordering', 'off');
   } finally {
-    await goAdmin(page);
-    await page.locator('button[value="clear-greeting"]').click();
+    await takeDown(page);
   }
   await page.goto('/');
   await expect(page.locator('.announce-greeting')).toBeHidden();
