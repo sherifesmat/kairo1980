@@ -21,6 +21,7 @@
 
 import { test, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
+import { addItem, openBasket } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -330,4 +331,82 @@ test('who asked for less motion gets the picture and no opening scene', async ({
   await page.goto('/?feier=eid');
   await expect(page.locator('.announce-greeting .festive-title')).toHaveText('Eid Mubarak');
   await expect(page.locator('.festive-intro')).toHaveCount(0);
+});
+
+/* The code for ordering during the closure for after it (config.js -> order.closureCode). The
+   server's side is tests/integration/closure-code.test.js; here is what the guest sees and what
+   the page sends. The code's own days are moved to this run's days. */
+const codeDays = (page, from, until) => page.route(/\/config\.js/, async (route) => {
+  const res = await route.fetch();
+  const js = (await res.text()).replace(/(closureCode: \{[^}]*?from: ')[^']*(', until: ')[^']*'/, `$1${from}$2${until}'`);
+  await route.fulfill({ response: res, body: js });
+});
+const quiet = (page) => page.addInitScript(() => { try { sessionStorage.setItem('kairoFestive', 'seen'); } catch { /* none */ } });
+
+test('the closure code: told on the band, 20 % instead of 10 %, and only for after the closure', async ({ page }) => {
+  const back = plusDays(3);
+  await put(page, { theme: 'christmas', kitchen: 'closed', until: back });
+  await codeDays(page, berlinToday(), back);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.locator('.announce-holiday .announce-code')).toContainText('20 % auf Vorbestellungen: Code KAIRO20');
+
+  await addItem(page, 'hummus', 2);
+  await openBasket(page);
+  const off = page.locator('#cartSums .is-discount');
+  const hint = page.locator('#cartCodeHint');
+  await expect(off).toContainText('10 %');
+  await expect(hint).toContainText('KAIRO20');
+
+  await page.fill('#fCode', 'falsch');
+  await expect(hint).toContainText('kennen wir leider nicht');
+  await expect(off).toContainText('10 %');
+
+  await page.fill('#fCode', 'kairo20');
+  await expect(hint).toContainText('wählen Sie oben eine Zeit ab ' + dayMonth(back));
+  await expect(off).toContainText('10 %');
+
+  // The day we are back may be a day of rest: any later day will do for the page.
+  const when = page.locator('[data-when="scheduled"]');
+  if (!(await when.getAttribute('class')).includes('active')) await when.click();
+  await page.fill('#fDate', back);
+  await page.fill('#fTime', '18:00');
+  await expect(off).toContainText('Rabattcode KAIRO20 −20 %');
+  await expect(hint).toContainText('20 % Rabatt sind abgezogen');
+  await expect(page.locator('#fCode')).toHaveValue('kairo20');
+
+  const pickup = page.locator('[data-type="pickup"]');
+  if (await pickup.count()) await pickup.click();
+  await page.fill('#fName', 'Test Gast');
+  await page.fill('#fPhone', '+49 000 0000000');
+  const onsite = page.locator('[data-pay="onsite"]');
+  if (await onsite.count()) await onsite.click();
+  let sent = null;
+  await page.route('**/api/orders/announce', (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ status: 400, json: { recorded: false, definitive: true, error: { code: 'code_invalid' } } });
+  });
+  await page.locator('#cartSend').click();
+  await expect(page.locator('[data-checkout-state="refused"]')).toContainText('Der Rabattcode gilt nicht mehr');
+  expect(sent.code).toBe('KAIRO20');
+  expect(sent.when).toEqual({ date: back, time: '18:00' });
+});
+
+test('no code is offered once its days are over, or with no closure', async ({ page }) => {
+  await codeDays(page, plusDays(-3), berlinToday());
+  await put(page, { theme: 'christmas', kitchen: 'closed' });
+  await quiet(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(band(page)).toBeVisible();
+  await expect(page.locator('.announce-code')).toBeHidden();
+  await addItem(page, 'hummus');
+  await openBasket(page);
+  await expect(page.locator('#fCode')).toHaveCount(0);
+
+  await takeDown(page);
+  await codeDays(page, berlinToday(), plusDays(3));
+  await page.goto('/');
+  await openBasket(page);
+  await expect(page.locator('#fCode')).toHaveCount(0);
 });

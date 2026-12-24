@@ -209,7 +209,7 @@
       var b = payment.breakdown || {};
       var order = { items: o.items, type: o.type, business: !!o.business,
                     postcode: o.postcode, town: o.town || null,
-                    time: o.time || null, when: o.when || null, menu: o.menu || null,
+                    time: o.time || null, when: o.when || null, menu: o.menu || null, code: o.code || null,
                     lines: payment.lines, subtotal: b.subtotal, discount: b.discount,
                     fee: b.fee, total: payment.amount };
       var record = { id: payment.id, reference: payment.reference, amount: payment.amount, at: Date.now() };

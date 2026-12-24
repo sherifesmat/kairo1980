@@ -205,7 +205,7 @@ function paymentConfig(env, url) {
 
 async function quoteOnly(request, env) {
   const body = await readJson(request);
-  const q = await quote(env, body);
+  const q = await quote(env, body, clockOf(env)());
   /* A delivery that is not a listed postcode-and-town pair has no price: not a
      total with no fee, no total at all. Only the food is stated, as the food
      (PO-15, DP-22-01). */
@@ -265,8 +265,9 @@ async function createPayment(request, env, url) {
      (WEBSITE_AFTER_HOURS): settings read fresh, one instant t0, decided before
      the provider is asked for anything. No payment is started for an order the
      restaurant is not open to cook. */
+  const t0 = clockOf(env)();
   const admitted = admissible(await readSettings(env, { fresh: true }),
-                              { type: body && body.type, when: body ? body.when : null }, clockOf(env)());
+                              { type: body && body.type, when: body ? body.when : null }, t0);
   if (!admitted.ok) return refusal(admitted);
 
   // The method decides the provider. The browser names a method it was
@@ -274,7 +275,7 @@ async function createPayment(request, env, url) {
   const provider = providerForMethod(env, body.method);
   if (!provider) return fail(503, 'payments_off', 'That payment method is not available.');
 
-  const q = await quote(env, body);
+  const q = await quote(env, body, t0);
   // Before the provider is asked for anything: no payment is ever started for a
   // delivery the list does not offer (PO-15, DELIVERY_PRICING round 21 G3).
   if (!q.deliverable) {
@@ -667,7 +668,7 @@ const REFUSAL_TEXT = {
 };
 export const DEFINITIVE_REFUSALS = Object.freeze([
   ...Object.keys(REFUSAL_STATUS),
-  'bad_request', 'empty_cart', 'invalid_choice', 'invalid_request', 'invalid_type',
+  'bad_request', 'code_invalid', 'empty_cart', 'invalid_choice', 'invalid_request', 'invalid_type',
   'menu_changed', 'pickup_only', 'postcode_not_listed', 'prices_unavailable', 'sold_out', 'too_large', 'too_many_items',
   'unknown_item', 'zero_total'
 ]);

@@ -253,6 +253,13 @@
       offHoliday: 'Wir haben Betriebsferien und nehmen zurzeit keine Bestellungen an.',
       offBackAt: 'Ab {time} Uhr sind wir wieder für Sie da.',
       offBackOn: 'Ab {date} sind wir wieder für Sie da.',
+      offHolidayBackOn: 'Ab {date} sind wir, so Gott will, wieder für Sie da.',
+      codeLabel: 'Rabattcode',
+      codeOffer: 'Mit dem Code {code} bekommen Sie {percent} % statt {normal} % Rabatt, wenn Sie jetzt für die Zeit ab {date} bestellen.',
+      codeUnknown: 'Diesen Code kennen wir leider nicht.',
+      codeNeedsTime: 'Code erkannt. Bitte wählen Sie oben eine Zeit ab {date}, dann gelten die {percent} %.',
+      codeApplied: '✓ {percent} % Rabatt sind abgezogen (statt {normal} %).',
+      codeOver: 'Der Rabattcode gilt nicht mehr. Ihre Bestellung wurde nicht aufgegeben. Ihr Warenkorb bleibt erhalten.',
       offBackSoon: 'Bitte schauen Sie etwas später noch einmal vorbei.',
       offOrderLater: 'Sie können aber jetzt schon für später bestellen — wählen Sie unter „Wunschtermin“ eine Zeit ab {resumes}.',
       offContact: 'Bei Fragen erreichen Sie uns unter {phone}.',
@@ -477,6 +484,13 @@
       offHoliday: 'We are closed for our annual holiday and are not taking orders at the moment.',
       offBackAt: 'We are back from {time}.',
       offBackOn: 'We are back from {date}.',
+      offHolidayBackOn: 'God willing, we will be back for you on {date}.',
+      codeLabel: 'Discount code',
+      codeOffer: 'With the code {code} you get {percent}% off instead of {normal}% when you order now for {date} or later.',
+      codeUnknown: 'We do not know this code.',
+      codeNeedsTime: 'Code accepted. Please pick a time from {date} above and the {percent}% applies.',
+      codeApplied: '✓ {percent}% off is taken (instead of {normal}%).',
+      codeOver: 'The discount code is no longer valid. Your order was not placed. Your basket is kept.',
       offBackSoon: 'Please check back a little later.',
       offOrderLater: 'You can still order for later — pick a time from {resumes} under “Preferred time”.',
       offContact: 'If you have any questions, reach us on {phone}.',
@@ -690,6 +704,13 @@
       offHoliday: 'إحنا في أجازة ومش بنستقبل طلبات دلوقتي.',
       offBackAt: 'هنرجع من الساعة {time}.',
       offBackOn: 'هنرجع من {date}.',
+      offHolidayBackOn: 'وإن شاء الله راجعين نستقبلكم يوم {date}.',
+      codeLabel: 'كود الخصم',
+      codeOffer: 'بكود {code} تاخد خصم {percent} % بدل {normal} % لما تطلب دلوقتي لميعاد من {date}.',
+      codeUnknown: 'الكود ده مش معروف عندنا.',
+      codeNeedsTime: 'الكود مظبوط. اختار فوق ميعاد من {date} والخصم {percent} % يتحسب.',
+      codeApplied: '✓ اتخصم {percent} % (بدل {normal} %).',
+      codeOver: 'كود الخصم مابقاش ساري. طلبك ما اتبعتش. السلة بتاعتك لسه موجودة.',
       offBackSoon: 'تعالى بصّ تاني بعد شوية.',
       offOrderLater: 'بس تقدر تطلب من دلوقتي لوقت لاحق — اختار تحت «الموعد المطلوب» وقت من {resumes}.',
       offContact: 'لو عندك أي استفسار كلّمنا على {phone}.',
@@ -1873,6 +1894,27 @@
     return business ? rule.business === true : rule.delivery === true;
   }
 
+  /* The code for ordering during the holiday closure for after it, or null while
+     there is none to give. The same rule as closureCodePercent() in
+     worker/pricing.js, which has the last word. */
+  function closureOffer(now) {
+    var offer = CFG.order.closureCode;
+    var h = CFG.holiday || {};
+    var today = (now || berlinNow() || {}).iso;
+    if (!offer || !today || today < offer.from || today >= offer.until) return null;
+    return h.from && h.until && today >= h.from && today < h.until ? offer : null;
+  }
+
+  // 'none' | 'unknown' | 'time' (right code, no time after the closure yet) | 'applied'
+  function codeState() {
+    var offer = closureOffer();
+    var typed = String(draft.fCode || '').trim().toUpperCase();
+    if (!offer || !typed) return 'none';
+    if (typed !== offer.code) return 'unknown';
+    var when = requestedWhen();
+    return when && when.date >= CFG.holiday.until ? 'applied' : 'time';
+  }
+
   function totals() {
     var subtotal = 0;
     Object.keys(cart).forEach(function (key) {
@@ -1881,7 +1923,9 @@
     });
     // Company + collected in person earns the better rate; everything else
     // gets the standard direct-order discount.
-    var pct = (form.business && form.type === 'pickup' &&
+    // A code that counts replaces either of them.
+    var code = codeState() === 'applied' ? CFG.order.closureCode : null;
+    var pct = code ? code.percent : (form.business && form.type === 'pickup' &&
                CFG.order.businessPickupDiscountPercent != null)
       ? CFG.order.businessPickupDiscountPercent
       : (CFG.order.directDiscountPercent || 0);
@@ -1899,6 +1943,7 @@
       subtotal: subtotal,
       discount: discount,
       discountPercent: pct,
+      code: code ? code.code : null,
       fee: fee,
       zone: zone,
       // Answered once, here, so the basket, the send button and the WhatsApp
@@ -3040,7 +3085,7 @@
     var L = t();
     return '<div class="cart-sum"><span>' + L.subtotal + '</span><span>' + money(sums.subtotal) + '</span></div>' +
       (sums.discount > 0
-        ? '<div class="cart-sum is-discount"><span>' + L.discount + ' −' + sums.discountPercent +
+        ? '<div class="cart-sum is-discount"><span>' + (sums.code ? L.codeLabel + ' ' + sums.code : L.discount) + ' −' + sums.discountPercent +
           ' %</span><span>−' + money(sums.discount) + '</span></div>'
         : '') +
       (form.type === 'delivery' && sums.zone
@@ -3146,9 +3191,31 @@
     host.textContent = parts.join(' ');
   }
 
+  // The code field, only while there is a code to give.
+  function codeHtml() {
+    return closureOffer()
+      ? field('fCode', t().codeLabel, 'text', '', false) +
+        '<p class="cart-code-hint" id="cartCodeHint" role="status"></p>'
+      : '';
+  }
+
+  function paintCode() {
+    var host = document.getElementById('cartCodeHint');
+    var offer = closureOffer();
+    if (!host) return;
+    var L = t();
+    var state = codeState();
+    host.className = 'cart-code-hint is-' + state;
+    host.textContent = !offer ? '' : fill(
+      { none: L.codeOffer, unknown: L.codeUnknown, time: L.codeNeedsTime, applied: L.codeApplied }[state],
+      { code: offer.code, percent: offer.percent, normal: CFG.order.directDiscountPercent,
+        date: dayMonth(CFG.holiday.until) });
+  }
+
   function paintSums() {
     var box = document.getElementById('cartSums');
     if (box) box.innerHTML = sumsHtml(totals());
+    paintCode();
     paintZone();
   }
 
@@ -3332,6 +3399,7 @@
           '<div class="cart-zone" id="cartZoneHint"></div>' +
         '</div>' +
         whenHtml() +
+        codeHtml() +
         (CFG.business && CFG.business.enabled
           ? '<label class="cart-check"><input type="checkbox" id="fBusiness"' +
             (form.business ? ' checked' : '') + '><span>' + L.isBusiness + '</span></label>' +
@@ -3349,13 +3417,14 @@
       '</form>';
 
     restoreForm();
+    paintCode();
     paintZone();
   }
 
   // Repainting the panel (language switch, quantity change) rebuilds its DOM,
   // so anything the guest already typed has to be carried across.
   var draft = {};
-  var DRAFT_FIELDS = ['fName', 'fPhone', 'fAddress', 'fPlz', 'fPlzOther', 'fDate', 'fTime', 'fCompany', 'fNotes'];
+  var DRAFT_FIELDS = ['fName', 'fPhone', 'fAddress', 'fPlz', 'fPlzOther', 'fDate', 'fTime', 'fCompany', 'fNotes', 'fCode'];
   function rememberForm() {
     DRAFT_FIELDS.forEach(function (id) {
       var el = document.getElementById(id);
@@ -3588,6 +3657,7 @@
       sums: {
         subtotal: subtotal,
         discount: discount,
+        code: o.code || null,
         discountPercent: subtotal > 0 ? Math.round(discount * 100 / subtotal) : 0,
         fee: o.fee / 100,
         total: o.total / 100,
@@ -3636,7 +3706,7 @@
     out.push('');
     out.push(L.mSubtotal + ': ' + money(sums.subtotal));
     if (sums.discount > 0) {
-      out.push(L.mDiscount + ' ' + sums.discountPercent + ' %: −' + money(sums.discount));
+      out.push(L.mDiscount + (sums.code ? ' (' + sums.code + ')' : '') + ' ' + sums.discountPercent + ' %: −' + money(sums.discount));
     }
     if (data.type === 'delivery' && (paid || sums.zone)) {
       out.push(L.deliveryFee + ': ' + (sums.fee > 0 ? money(sums.fee) : money(0)));
@@ -3831,6 +3901,7 @@
       business: !!document.getElementById('fBusiness') && document.getElementById('fBusiness').checked,
       name: val('fName'), phone: val('fPhone'), address: val('fAddress'),
       plz: '', town: null, time: whenText(), when: requestedWhen(),
+      code: totals().code,
       company: val('fCompany'), notes: val('fNotes')
     };
     var where = destination();
@@ -3881,7 +3952,7 @@
   function loadPay(done) {
     if (window.KairoPay) { done(true); return; }
     var script = document.createElement('script');
-    script.src = 'pay.js?v=festive-1';
+    script.src = 'pay.js?v=festive-2';
     script.onload = function () { done(!!window.KairoPay); };
     script.onerror = function () { done(false); };
     document.head.appendChild(script);
@@ -3903,7 +3974,8 @@
       time: pending.data.time,
       when: pending.data.when || null,
       // The menu it was chosen from (worker/pricing.js refuses any other).
-      menu: LIVE.menu
+      menu: LIVE.menu,
+      code: pending.data.code || undefined
     };
     /* And what it costs, line by line, in cents, exactly as shown. The server
        starts the payment only for this total (G5), so these figures ARE what is
@@ -3958,6 +4030,7 @@
           when: pending.order.when,
           time: pending.order.time,
           menu: pending.order.menu,
+          code: pending.order.code,
           lang: lang(),
           // The total the guest was just shown, in cents. Not a price: the server
           // prices the order itself and refuses to start a payment for any other
@@ -4013,7 +4086,8 @@
        was charged, and "send it and pay on arrival" is not offered: it would
        be the same refused order by another road. */
     if (info.code === 'ordering_closed_now' || info.code === 'outside_hours' ||
-        info.code === 'ordering_unavailable' || info.code === 'invalid_when') {
+        info.code === 'ordering_unavailable' || info.code === 'invalid_when' ||
+        info.code === 'code_invalid') {
       pending = null;
       checkoutRefused(info.code, null);
       return;
@@ -4308,6 +4382,8 @@
       town: paidFor ? paidFor.town : (data.town || null),
       time: data.time,
       when: data.when || null,
+      // Only a code that counts is ever sent; without one the order says nothing.
+      code: (paidFor ? paidFor.code : data.code) || undefined,
       name: data.name,
       phone: data.phone,
       address: data.address,
@@ -4414,7 +4490,7 @@
   var DEFINITIVE_REFUSALS = [
     'ordering_closed_now', 'outside_hours', 'ordering_unavailable', 'invalid_when',
     'invalid_checkout', 'throttled', 'menu_changed',
-    'bad_request', 'empty_cart', 'invalid_choice', 'invalid_request', 'invalid_type',
+    'bad_request', 'code_invalid', 'empty_cart', 'invalid_choice', 'invalid_request', 'invalid_type',
     'pickup_only', 'postcode_not_listed', 'prices_unavailable', 'sold_out', 'too_large', 'too_many_items',
     'unknown_item', 'zero_total'
   ];
@@ -4609,7 +4685,8 @@
       '<div class="cart-sent is-request" data-checkout-state="refused" data-code="' + escapeHtml(code) + '">' +
         '<div class="cart-sent-mark" aria-hidden="true">!</div>' +
         '<h3>' + escapeHtml(closed ? L.coClosedTitle : L.coNotPlacedTitle) + '</h3>' +
-        '<p>' + escapeHtml(closed ? L.coClosedText : code === 'menu_changed' ? L.menuChanged : L.coNotPlacedText) + '</p>' +
+        '<p>' + escapeHtml(closed ? L.coClosedText : code === 'menu_changed' ? L.menuChanged :
+          code === 'code_invalid' ? L.codeOver : L.coNotPlacedText) + '</p>' +
         (code === 'menu_changed' ? '<button type="button" class="cart-send" data-payact="reload">' +
           escapeHtml(L.payReload) + '</button>' : '') +
         (code === 'throttled' || code === 'storage_unavailable' ? '<p data-checkout-call>' +
@@ -5088,6 +5165,7 @@
       if (e.target.id === 'fPlz' || e.target.id === 'fPlzOther') paintSums();
       // A new time can move the order into or out of the collection-only lunch
       // window, so the delivery/pickup control is repainted with the hint.
+      if (e.target.id === 'fCode') paintTypes();
       if (e.target.id === 'fDate' || e.target.id === 'fTime') { paintWhen(); paintTypes(); }
     });
 
@@ -5150,6 +5228,8 @@
       holidayFrom: dayMonth((CFG.holiday || {}).from),
       holidayTo: dayMonth(dayBefore((CFG.holiday || {}).until)),
       holidayBack: dayMonth((CFG.holiday || {}).until),
+      closureCode: (CFG.order.closureCode || {}).code,
+      closurePercent: (CFG.order.closureCode || {}).percent,
       // The two delivery rules as sentences, written from the same config the
       // basket applies. Wherever a page shows a minimum or a threshold it can
       // print the rule with it, and neither can be edited into disagreeing
@@ -5281,6 +5361,10 @@
     [].forEach.call(document.querySelectorAll('[data-requires="holiday"]'), function (el) {
       el.hidden = !holiday;
     });
+    var codeOn = holiday && !!closureOffer(now);
+    [].forEach.call(document.querySelectorAll('[data-requires="closure-code"]'), function (el) {
+      el.hidden = !codeOn;
+    });
     [].forEach.call(document.querySelectorAll('[data-requires="celebration"]'), function (el) {
       el.hidden = !greeting;
     });
@@ -5336,7 +5420,7 @@
       if (festiveAsked) return;
       festiveAsked = true;
       var script = document.createElement('script');
-      script.src = '/festive.js?v=festive-1';
+      script.src = '/festive.js?v=festive-2';
       script.onload = function () { renderBands(); };
       document.head.appendChild(script);
       return;
@@ -5469,7 +5553,7 @@
          eleven days away reads as nonsense. */
       when = berlinDayOf(at) === berlinNow().iso
         ? fill(L.offBackAt, { time: berlinClock(at) })
-        : fill(L.offBackOn, { date: berlinDate(at) });
+        : fill(off.reason === 'holiday' ? L.offHolidayBackOn : L.offBackOn, { date: berlinDate(at) });
     }
 
     /* The way out, named. Without this the notice is a closed door; with it,

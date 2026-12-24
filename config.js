@@ -45,6 +45,14 @@ window.KAIRO_CONFIG = {
     // Set to 0 to remove it everywhere.
     directDiscountPercent: 10,
 
+    /* A code for guests who order DURING the holiday closure for after it. It
+       replaces the direct discount, it is never added to it, and it ends by
+       itself: it counts only on these days (`until` is exclusive), only while
+       the holiday saved at /admin is running, and only for an order whose
+       chosen time is on or after the day we are back. worker/pricing.js decides;
+       the basket mirrors it. null -> no code. (owner, 24.12.2026) */
+    closureCode: { code: 'KAIRO20', percent: 20, from: '2026-12-24', until: '2026-12-27' },
+
     // Optional better rate for company orders that are collected in person.
     // Currently OFF: one rate, 10 %, for every order placed through this site —
     // delivery or pickup, company or private. Nothing on the page promises a

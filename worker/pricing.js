@@ -23,7 +23,8 @@
 
 import { CONFIG, menuData, revisionNow, effectiveMenu, effectiveSoldOut, zoneFor } from './site-data.js';
 import { menuIsTold } from './menu-document.js';
-import { readSettings, forgetCache, MENU, PRICES, ADDONS } from './settings.js';
+import { readSettings, forgetCache, holidayClosure, MENU, PRICES, ADDONS } from './settings.js';
+import { dayOf } from './berlin.js';
 
 export const MAX_ITEMS = 200;
 
@@ -47,13 +48,30 @@ function minimumApplies(type, business) {
   return business ? rule.business === true : rule.delivery === true;
 }
 
+/* The code for ordering during the holiday closure for after it (config.js ->
+   order.closureCode). The percent it gives, or null when it does not count: the
+   wrong word, another day, a holiday that is not running (or was ended early), or
+   an order that is not for the day we are back or later. */
+export function closureCodePercent(settings, req, now) {
+  const offer = (CONFIG.order || {}).closureCode;
+  if (!offer || typeof req.code !== 'string') return null;
+  if (req.code.trim().toUpperCase() !== offer.code) return null;
+  const today = dayOf(now);
+  if (today < offer.from || today >= offer.until) return null;
+  const closure = holidayClosure(settings.holiday, now);
+  if (!closure) return null;
+  const day = req.when && typeof req.when === 'object' ? String(req.when.date || '') : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < dayOf(Date.parse(closure.resumesAt))) return null;
+  return offer.percent;
+}
+
 /**
  * @param {object} env
  * @param {{items: Record<string, number>, type: string, business: boolean, postcode: string}} req
  * @returns {Promise<{lines: Array, subtotal: number, discount: number, discountPercent: number,
  *                    fee: number, total: number, zone: object|null, belowMinimum: boolean}>}
  */
-export async function quote(env, req) {
+export async function quote(env, req, now = Date.now()) {
   checkRequestShape(req);
   /* THE ONE REFUSAL ON THIS SITE. An unknown postcode, a closed slot and a
      sub-minimum basket are all warnings that let the order through, because
@@ -110,7 +128,13 @@ export async function quote(env, req) {
   if (!lines.length) throw new PricingError('empty_cart', 'The basket is empty');
 
   const order = CONFIG.order || {};
-  const percent = (business && type === 'pickup' && order.businessPickupDiscountPercent != null)
+  /* A code that does not count is refused, never quietly priced without it: the
+     guest was shown the total with it. */
+  const byCode = req.code == null || req.code === '' ? null : closureCodePercent(settings, req, now);
+  if (byCode === null && req.code) {
+    throw new PricingError('code_invalid', 'This discount code is not valid for this order.');
+  }
+  const percent = byCode !== null ? byCode : (business && type === 'pickup' && order.businessPickupDiscountPercent != null)
     ? order.businessPickupDiscountPercent
     : (order.directDiscountPercent || 0);
   const discount = Math.round(subtotal * percent / 100);

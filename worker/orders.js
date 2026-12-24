@@ -445,7 +445,7 @@ export async function recordOrder(env, body, ip, { recoveryOnly = false, fence =
 
   // Prices come from the menu, never from the browser. Throws PricingError for
   // an unknown dish or an empty basket, which the route turns into a plain 400.
-  const priced = await quote(env, body);
+  const priced = await quote(env, body, admittedAt || Date.now());
   // A new delivery goes only to a listed postcode-and-town pair. An enquiry for
   // any other postcode is a question in the chat, not an order in the books
   // (PO-15). Nothing is stored and nobody is told an order is real.

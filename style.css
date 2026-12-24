@@ -913,7 +913,19 @@ summary:focus-visible {
 @media (max-width: 900px) {
   .announce.announce-holiday { top: 70px; padding: 14px 18px; gap: 8px; }
   .announce-holiday .announce-text { font-size: 15px; line-height: 1.45; }
+  .announce-code { font-size: 14.5px; }
 }
+
+/* The code for ordering during the holiday for after it: on the band, and in the basket. */
+.announce-code {
+  flex-basis: 100%; text-align: center; text-decoration: underline; text-underline-offset: 4px;
+  color: #f6d68f; font-size: 16px; font-weight: 600; line-height: 1.45;
+}
+.announce-code:hover { color: #fff3d6; }
+.cart-code-hint { margin: -6px 0 16px; font-size: 13px; line-height: 1.5; color: #5a4020; }
+.cart-code-hint.is-applied { color: #1f8f5f; }
+.cart-code-hint.is-unknown, .cart-code-hint.is-time { color: #a04a1c; }
+#fCode { text-transform: uppercase; }
 
 /* THE SAME BAND, DRESSED (festive.js). A painted scene stands on top of the band and scrolls
    away with the page; the sentence underneath it stays: the sticky offset is the height of

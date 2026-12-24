@@ -96,10 +96,10 @@
      the delivery towns and the structured data all come out of config.js and
      zones.js through it. It builds no basket on a page that carries no menu. -->
 <script src="lang.js" defer></script>
-<script src="zones.js?v=festive-1" defer></script>
-<script src="postcode.js?v=festive-1" defer></script>
-<script src="config.js?v=festive-1" defer></script>
-<script src="order.js?v=festive-1" defer></script>
+<script src="zones.js?v=festive-2" defer></script>
+<script src="postcode.js?v=festive-2" defer></script>
+<script src="config.js?v=festive-2" defer></script>
+<script src="order.js?v=festive-2" defer></script>
 </head>
 <body>
 
@@ -137,9 +137,13 @@
 <div class="announce announce-holiday" data-requires="holiday" hidden>
   <span class="announce-tag t" data-de="Geschlossen" data-en="Closed" data-ar="مقفول">Geschlossen</span>
   <span class="announce-text t"
-        data-de="KAIRO 1980 macht Pause — vom {holidayFrom} bis {holidayTo} bleibt die Küche geschlossen. Ab {holidayBack} sind wir wieder für Sie da."
-        data-en="KAIRO 1980 is taking a break — the kitchen is closed from {holidayFrom} to {holidayTo}. We are back for you on {holidayBack}."
-        data-ar="KAIRO 1980 في إجازة — المطبخ مقفول من {holidayFrom} لغاية {holidayTo}. راجعين نستقبلكم يوم {holidayBack}.">KAIRO 1980 macht Pause — vom 9. September bis 18. September bleibt die Küche geschlossen. Ab 19. September sind wir wieder für Sie da.</span>
+        data-de="KAIRO 1980 macht Pause — vom {holidayFrom} bis {holidayTo} bleibt die Küche geschlossen. Ab {holidayBack} sind wir, so Gott will, wieder für Sie da."
+        data-en="KAIRO 1980 is taking a break — the kitchen is closed from {holidayFrom} to {holidayTo}. God willing, we will be back for you on {holidayBack}."
+        data-ar="KAIRO 1980 في إجازة — المطبخ مقفول من {holidayFrom} لغاية {holidayTo}. وإن شاء الله راجعين نستقبلكم يوم {holidayBack}.">KAIRO 1980 macht Pause — vom 9. September bis 18. September bleibt die Küche geschlossen. Ab 19. September sind wir, so Gott will, wieder für Sie da.</span>
+  <a class="announce-code t" href="/#speisekarte" data-requires="closure-code" hidden
+     data-de="{closurePercent} % auf Vorbestellungen: Code {closureCode}"
+     data-en="{closurePercent}% off when you pre-order: code {closureCode}"
+     data-ar="اطلب من دلوقتي بخصم {closurePercent} % بكود {closureCode}">Rabatt auf Vorbestellungen</a>
 </div>
 <a class="announce announce-greeting" href="/#speisekarte" data-requires="celebration" hidden>
   <span class="announce-tag t" data-de="Wir feiern mit" data-en="Celebrating with you" data-ar="بنحتفل معاكم">Wir feiern mit</span>
