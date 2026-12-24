@@ -499,11 +499,12 @@ test('a holiday is two dates, and the band is up from the moment it is saved', a
   assert.equal((await readSettings(env)).holiday, null, 'nothing announced');
 
   const saved = await setHoliday(env, AWAY.from, AWAY.until, AWAY.today);
-  assert.deepEqual(saved, { from: AWAY.from, until: AWAY.until });
+  // And what to dress it for, which the calendar answers here (occasions.test.js).
+  assert.deepEqual(saved, { from: AWAY.from, until: AWAY.until, theme: saved.theme });
 
   forgetCache(env);
   const live = (await readSettings(env)).holiday;
-  assert.deepEqual(live, { from: AWAY.from, until: AWAY.until });
+  assert.deepEqual(live, saved);
 });
 
 test('the pair that cannot be true is refused, not repaired', async () => {

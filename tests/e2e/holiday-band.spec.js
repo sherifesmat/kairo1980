@@ -275,3 +275,57 @@ test('a holiday announced for later leaves tonight alone', async ({ page }) => {
   await goAdmin(page);
   await expect(page.locator('.holiday.on')).toContainText('Orders carry on as normal');
 });
+
+/* The band dressed for the occasion (festive.js). The pictures may be anything; what they must
+   never do is stand in the guest's way, or say we are closed when we are not. */
+async function put(page, { theme, kitchen, from = berlinToday(), until = plusDays(3) }) {
+  await goAdmin(page);
+  const box = page.locator('.holiday');
+  await box.locator('#holFrom').fill(from);
+  await box.locator('#holUntil').fill(until);
+  await box.locator('#holTheme').selectOption(theme);
+  await box.locator(`input[name="kitchen"][value="${kitchen}"]`).check();
+  await box.locator('button[name="mode"][value="set"]').click();
+}
+
+test('the opening scene greets once a visit, and one tap ends it', async ({ page }) => {
+  await put(page, { theme: 'christmas', kitchen: 'closed' });
+  await page.goto('/');
+  const scene = page.locator('.festive-intro');
+  await expect(scene).toBeVisible();
+  await expect(scene).toContainText('Frohe Weihnachten');
+  await page.locator('.festive-enter').click();
+  await expect(scene).toHaveCount(0);
+  await expect(band(page).locator('.festive-count')).toBeVisible();
+
+  await page.reload();
+  await expect(band(page).locator('.festive-title')).toHaveText('Frohe Weihnachten');
+  await expect(scene).toHaveCount(0);
+
+  // Scrolled down, the sentence is what stays under the bar, not the picture.
+  await page.evaluate(() => window.scrollTo({ top: 2500, behavior: 'instant' }));
+  await expect(band(page).locator('.announce-text')).toBeInViewport({ ratio: 1 });
+  await expect(band(page).locator('.festive-title')).not.toBeInViewport();
+});
+
+test('a greeting for open days dresses the page and leaves the till alone', async ({ page }) => {
+  await put(page, { theme: 'ramadan', kitchen: 'open' });
+  try {
+    await page.goto('/');
+    await expect(page.locator('.announce-greeting .festive-title')).toHaveText('Ramadan Kareem');
+    await expect(band(page)).toBeHidden();
+    await expect(page.locator('html')).not.toHaveAttribute('data-ordering', 'off');
+  } finally {
+    await goAdmin(page);
+    await page.locator('button[value="clear-greeting"]').click();
+  }
+  await page.goto('/');
+  await expect(page.locator('.announce-greeting')).toBeHidden();
+});
+
+test('who asked for less motion gets the picture and no opening scene', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?feier=eid');
+  await expect(page.locator('.announce-greeting .festive-title')).toHaveText('Eid Mubarak');
+  await expect(page.locator('.festive-intro')).toHaveCount(0);
+});

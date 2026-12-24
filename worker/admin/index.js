@@ -22,7 +22,8 @@ import * as extrasView from './extras.js';
 import * as hoursView from './hours.js';
 import {
   readSettings, writeServiceMode, closeOrdering, openOrdering, extendHours, clearExtension,
-  setDeliveryShift, clearDeliveryShift, setHoliday, clearHoliday, holidayClosure
+  setDeliveryShift, clearDeliveryShift, setHoliday, clearHoliday, holidayClosure,
+  setCelebration, clearCelebration
 } from '../settings.js';
 import { timeOf } from '../berlin.js';
 
@@ -45,10 +46,10 @@ export async function handle(request, env, url) {
 
   if (path === '/admin' && method === 'GET') {
     const nonce = newNonce();
-    const { ordering, hours, hoursAreCustom, extension, deliveryShift, holiday, serviceMode } =
+    const { ordering, hours, hoursAreCustom, extension, deliveryShift, holiday, celebration, serviceMode } =
       await readSettings(env);
     return html(dashboardPage({
-      nonce, ordering, hours, hoursAreCustom, extension, deliveryShift, holiday, serviceMode,
+      nonce, ordering, hours, hoursAreCustom, extension, deliveryShift, holiday, celebration, serviceMode,
       /* Whether the holiday is standing over TODAY, which is not the same
          question as whether one is announced. The card has to say which: a
          holiday saved for next month changes nothing about tonight's till,
@@ -100,11 +101,18 @@ export async function handle(request, env, url) {
   if (path === '/admin/holiday' && method === 'POST') {
     const form = await request.formData();
     let query = '';
-    if (String(form.get('mode') || '') === 'clear') {
+    const mode = String(form.get('mode') || '');
+    if (mode === 'clear') {
       await clearHoliday(env);
+    } else if (mode === 'clear-greeting') {
+      await clearCelebration(env);
     } else {
-      const saved = await setHoliday(env,
-        String(form.get('from') || ''), String(form.get('until') || ''));
+      /* Open or closed is asked, and closed is the answer to anything else: a form from before
+         the question existed meant a holiday. */
+      const save = form.get('kitchen') === 'open' ? setCelebration : setHoliday;
+      const saved = await save(env,
+        String(form.get('from') || ''), String(form.get('until') || ''),
+        undefined, String(form.get('theme') || ''));
       if (!saved) query = '?hol=bad';
     }
     return new Response(null, {

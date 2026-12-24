@@ -11,6 +11,7 @@
 
 import { slotsFor } from '../page-render.js';
 import { orderingNow, holidayClosure } from '../settings.js';
+import { OCCASIONS } from '../occasions.js';
 
 const ESCAPE = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ESCAPE[c]);
@@ -172,6 +173,9 @@ const SWITCH_CSS = `
  .extend .hint,.shift .hint,.holiday .hint{font-size:12.5px;color:#7a6030;margin:6px 0 0;line-height:1.5}
  .holiday .msg.bad{margin:0 0 8px;font-size:13.5px;color:#a03509}
  .holiday form{margin-top:10px}
+ .holiday select{width:100%;font:inherit;font-size:16px;padding:10px;margin:4px 0 10px;border:1px solid #d9c9a8;background:#fff}
+ .holiday .kitchen label{display:block;font-size:15px;margin:0 0 8px}
+ .holiday .kitchen input{width:auto;margin-right:8px}
  .extend .cap,.shift .cap,.holiday .cap{font-size:11px;letter-spacing:.08em;text-transform:uppercase;
               color:#7a6030;margin:0 0 8px}
 
@@ -327,7 +331,9 @@ function untilClock(iso) {
   }
 }
 
-export function dashboardPage({ nonce, ordering, hours, hoursAreCustom, extension, deliveryShift, holiday, serviceMode, away, holidayError, alert, alertError }) {
+const OCCASION_LABEL = Object.fromEntries(OCCASIONS);
+
+export function dashboardPage({ nonce, ordering, hours, hoursAreCustom, extension, deliveryShift, holiday, celebration, serviceMode, away, holidayError, alert, alertError }) {
   ordering = orderingNow({ ordering, holiday });
   away = !!holidayClosure(holiday);
   const closed = !ordering.open;
@@ -501,6 +507,7 @@ export function dashboardPage({ nonce, ordering, hours, hoursAreCustom, extensio
   ${holiday ? `<p class="lead">On the website now: closed
       <b>${esc(dateWords(holiday.from))}</b> to <b>${esc(dateWords(dayBefore(holiday.until)))}</b>,
       back <b>${esc(dateWords(holiday.until))}</b>.</p>
+    ${holiday.theme ? `<p class="hint">Dressed for: <b>${esc(OCCASION_LABEL[holiday.theme])}</b>.</p>` : ''}
     <p class="hint">The band comes down on its own that morning — nothing to come
     back and undo. The opening hours on the website are unchanged.</p>
     ${away
@@ -512,26 +519,47 @@ export function dashboardPage({ nonce, ordering, hours, hoursAreCustom, extensio
         page.</p>`}
     <form method="post" action="/admin/holiday">
       <button class="go2" name="mode" value="clear" type="submit">Take the holiday band down</button>
-    </form>`
-  : `<p class="cap">Away for a few days?</p>
+    </form>` : ''}
+  ${celebration ? `<p class="lead">Greeting, with the kitchen open:
+      <b>${esc(OCCASION_LABEL[celebration.theme])}</b>, from
+      <b>${esc(dateWords(celebration.from))}</b> to <b>${esc(dateWords(dayBefore(celebration.until)))}</b>.</p>
+    <p class="hint">It stops no orders. While the closed band is up, that one is shown instead.</p>
+    <form method="post" action="/admin/holiday">
+      <button class="go2" name="mode" value="clear-greeting" type="submit">Take the greeting down</button>
+    </form>` : ''}
+  ${holiday && celebration ? '' : `<p class="cap">${holiday ? 'A greeting for days you are open?' : 'Away, or something to celebrate?'}</p>
     <form method="post" action="/admin/holiday">
       <div class="row">
         <div class="grow">
-          <label for="holFrom">First day closed</label>
+          <label for="holFrom">First day</label>
           <input id="holFrom" name="from" type="date" required>
         </div>
         <div class="grow">
-          <label for="holUntil">Back on</label>
+          <label for="holUntil">Back to normal on</label>
           <input id="holUntil" name="until" type="date" required>
         </div>
       </div>
-      <button class="stop wide" name="mode" value="set" type="submit">Put the holiday band up</button>
-      <p class="hint">A band appears on the website straight away, in all three
+      <label for="holTheme">What for</label>
+      <select id="holTheme" name="theme">
+        <option value="">Choose by the dates</option>
+        ${OCCASIONS.map(([id, label]) => `<option value="${id}">${esc(label)}</option>`).join('')}
+      </select>
+      ${holiday ? '<input type="hidden" name="kitchen" value="open">'
+        : `<div class="kitchen">
+        <label><input type="radio" name="kitchen" value="closed" checked> We are closed these days</label>
+        ${celebration ? '' : '<label><input type="radio" name="kitchen" value="open"> We are open, only greet the guests</label>'}
+      </div>`}
+      <button class="stop wide" name="mode" value="set" type="submit">Put the ${holiday ? 'greeting' : 'holiday band'} up</button>
+      <p class="hint">See it first, without publishing anything:
+        ${OCCASIONS.filter(([id]) => id !== 'simple').map(([id, label]) =>
+          `<a href="/?feier=${id}" target="_blank" rel="noopener">${esc(label)}</a>`).join(' · ')}</p>
+      ${holiday ? '' : `<p class="hint"><b>Closed:</b> a band appears on the website straight away, in all three
       languages, and disappears by itself on the morning you are back. Orders
       stop for the days you are away and start again by themselves — but they
       carry on as normal until the first one, so you can put this up weeks
       ahead. To stop orders before then, use the switch at the top of this
-      page.</p>
+      page. <b>Open:</b> the greeting shows from the first day to the last and
+      stops no orders.</p>`}
     </form>`}
 </div>
 

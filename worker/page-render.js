@@ -239,6 +239,8 @@ export function withLiveData(html, settings) {
          fortnight away is not a change to what the restaurant does every
          week, and the place cards must not learn otherwise. */
       holiday: settings.holiday || null,
+      // The same band on days we are open. It greets and closes nothing.
+      celebration: settings.celebration || null,
       /* Which menu this page shows. The basket keeps it and the order names it, so an order
          is never taken for a menu the guest did not see. */
       menu: menuRevision(html, settings),
@@ -324,8 +326,11 @@ export function liveETag(assetETag, settings) {
      holiday — and would go on saying so, revalidating its way back to itself,
      because index.html never moved. */
   const holiday = settings.holiday
-    ? `h${settings.holiday.from}@${settings.holiday.until}`
+    ? `h${settings.holiday.from}@${settings.holiday.until}@${settings.holiday.theme}`
     : 'h-';
+  const greeting = settings.celebration
+    ? `g${settings.celebration.from}@${settings.celebration.until}@${settings.celebration.theme}`
+    : 'g-';
 
   /* Prices are written into the markup like the sold-out marks, and move the
      tag for the same reason — but by WHAT they are, not when they were saved.
@@ -337,7 +342,7 @@ export function liveETag(assetETag, settings) {
 
   const menu = `m${!menuIsTold(settings) ? 'unknown' : settings.menu ? settings.menu.identity : '0'}`;
 
-  return `W/"${base}~${menu}~${settings.hoursVersion}~${settings.soldOutVersion || '0'}~${state}~${extension}~${shift}~${holiday}~${prices}~${addons}"`;
+  return `W/"${base}~${menu}~${settings.hoursVersion}~${settings.soldOutVersion || '0'}~${state}~${extension}~${shift}~${holiday}~${greeting}~${prices}~${addons}"`;
 }
 
 /* --- prices changed at /admin ---------------------------------------------

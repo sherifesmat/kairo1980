@@ -47,6 +47,7 @@ config.js    every business rule and feature flag
 zones.js     GENERATED from data/delivery_zones.xlsx — never hand-edit
 order.js     hours, basket, WhatsApp handover, structured data
 app.js       page chrome: scroll reveal, reviews carousel, map consent
+festive.js   the holiday band's pictures and opening scene, loaded on demand
 qr.js        QR encoder, loaded on demand by the WhatsApp fallback only
 pay.js       the payment step, loaded on demand when a guest pays online
 style.css    all styles
@@ -287,6 +288,15 @@ are only the no-JavaScript fallback — update both or neither.
   A holiday must be set on the Google Business Profile by hand as well
   (Edit profile → Hours → Special hours) — Google reads the place card from the
   profile, not from the page.
+- **The holiday band is dressed for its occasion, and a greeting closes nothing.**
+  `/admin` asks what the dates are for (Christmas, New Year, Ramadan, Eid, Easter,
+  summer, a celebration of our own, or no pictures); unanswered, and for dates that
+  came from KBOSS, `worker/occasions.js` reads the calendar. `festive.js` paints it and
+  plays the opening scene once a visit. For days we are OPEN the same form saves a row
+  of its own, `celebration`, never `holiday`: everything that asks whether an order may
+  be taken asks the holiday. `/?feier=ramadan` previews an occasion for whoever opens
+  it. A new occasion is one entry in `THEMES` and one line in `OCCASIONS`; a unit test
+  holds the two together. Nothing large may flash more than twice a second.
 - **A closure always carries its own end.** By default midnight tonight; a date
   set at `/admin` overrides it. It expires by being read against the clock, so
   nothing has to run for it to lift. The failure being guarded is not a shop

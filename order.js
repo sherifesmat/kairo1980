@@ -44,6 +44,7 @@
      boot exactly as the live hours are. Everything downstream then asks one
      object for what is configured, whoever configured it. */
   if (LIVE.holiday) CFG.holiday = LIVE.holiday;
+  if (LIVE.celebration) CFG.celebration = LIVE.celebration;
 
   /* Dishes the kitchen has run out of, written into the page by the Worker so
      the answer is right in the markup rather than a moment after load. The
@@ -74,7 +75,7 @@
     var node = document.getElementById('kairoLive');
     var out = {
       hours: null, ordering: { open: true, resumesAt: null }, soldOut: {},
-      extension: null, deliveryShift: null, holiday: null,
+      extension: null, deliveryShift: null, holiday: null, celebration: null,
       menu: null, menuSent: false
     };
     if (!node) return out;
@@ -86,6 +87,7 @@
       out.extension = data.extension || null;
       out.deliveryShift = data.deliveryShift || null;
       out.holiday = data.holiday || null;
+      out.celebration = data.celebration || null;
       out.menu = data.menu || null;
       out.menuSent = data.menuSent === true;
       if (data.ordering && data.ordering.open === false) {
@@ -3879,7 +3881,7 @@
   function loadPay(done) {
     if (window.KairoPay) { done(true); return; }
     var script = document.createElement('script');
-    script.src = 'pay.js?v=menu-1';
+    script.src = 'pay.js?v=festive-1';
     script.onload = function () { done(!!window.KairoPay); };
     script.onerror = function () { done(false); };
     document.head.appendChild(script);
@@ -5272,11 +5274,15 @@
      holiday ends, without a reload. */
   function renderBands(now) {
     var holiday = holidayRunning(now);
-    var event = !holiday && bandRunning(CFG.event, now);
-    var businessOn = !!(CFG.business || {}).enabled && !holiday && !event;
+    var greeting = !holiday && (!!festivePreview() || greetingRunning(now));
+    var event = !holiday && !greeting && bandRunning(CFG.event, now);
+    var businessOn = !!(CFG.business || {}).enabled && !holiday && !greeting && !event;
 
     [].forEach.call(document.querySelectorAll('[data-requires="holiday"]'), function (el) {
       el.hidden = !holiday;
+    });
+    [].forEach.call(document.querySelectorAll('[data-requires="celebration"]'), function (el) {
+      el.hidden = !greeting;
     });
     [].forEach.call(document.querySelectorAll('[data-requires="event"]'), function (el) {
       el.hidden = !event;
@@ -5284,6 +5290,66 @@
     [].forEach.call(document.querySelectorAll('.announce[data-requires="business"]'), function (el) {
       el.hidden = !businessOn;
     });
+    dressBand(holiday ? CFG.holiday : greeting ? (CFG.celebration || {}) : null, holiday, now);
+  }
+
+  /* A greeting for days the kitchen is open. Shown on its own days only, like the festival: it
+     celebrates something that is happening, it does not warn of anything. */
+  function greetingRunning(now) {
+    var c = CFG.celebration;
+    var today = (now || berlinNow() || {}).iso;
+    return !!(c && c.from && c.until && today && today >= c.from && today < c.until);
+  }
+
+  /* `/?feier=ramadan` shows how an occasion looks, to whoever opens that address and to nobody
+     else. It changes the pictures and never whether we are open. */
+  function festivePreview() {
+    var hit = /[?&]feier=([a-z]+)/.exec(location.search);
+    return hit ? hit[1] : '';
+  }
+
+  /* When the door opens again after the holiday: the first opening on or after the day we are
+     back, as an instant. NaN where the week has none, and then nothing is counted down. */
+  function reopensAt(iso) {
+    for (var i = 0, ms = Date.parse(iso + 'T12:00:00Z'); i < 14; i++, ms += 86400000) {
+      var day = new Date(ms).toISOString().slice(0, 10);
+      var slot = slotsFor(dayKeyFromISO(day))[0];
+      if (!slot) continue;
+      var guess = Date.parse(day + 'T' + slot.from + ':00Z');
+      var ahead = (berlinNow(new Date(guess)).minutes - hhmm(slot.from) + 1440) % 1440;
+      return guess - ahead * 60000;
+    }
+    return NaN;
+  }
+
+  /* The pictures, the lights and the opening scene are festive.js, fetched only while there is
+     something to celebrate: the rest of the year nobody pays for them. If it never arrives, the
+     band above still says everything there is to know. */
+  var festiveAsked = false;
+  function dressBand(block, closed, now) {
+    var theme = block && (festivePreview() || block.theme);
+    if (!theme || theme === 'simple') {
+      if (window.KairoFestive) window.KairoFestive.undress();
+      return;
+    }
+    if (!window.KairoFestive) {
+      if (festiveAsked) return;
+      festiveAsked = true;
+      var script = document.createElement('script');
+      script.src = '/festive.js?v=festive-1';
+      script.onload = function () { renderBands(); };
+      document.head.appendChild(script);
+      return;
+    }
+    var away = closed && (now || berlinNow()).iso >= block.from;
+    window.KairoFestive.dress(
+      document.querySelector(closed ? '.announce-holiday' : '.announce-greeting'), {
+        theme: theme,
+        from: block.from || todayISO(),
+        until: block.until || todayISO(),
+        reopensAt: away ? reopensAt(block.until) : NaN,
+        preview: !!festivePreview()
+      });
   }
 
   /* --- what the page says about delivery times ----------------------------

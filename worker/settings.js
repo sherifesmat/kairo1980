@@ -34,6 +34,7 @@
 import { CONFIG } from './site-data.js';
 import { dayOf, nextMidnight, nextTimeOfDay, instantOf } from './berlin.js';
 import { sentMenu, canonicalJson, LIMITS } from './menu-document.js';
+import { occasion, occasionOf } from './occasions.js';
 
 export const ORDERING = 'ordering';
 export const HOURS = 'hours';
@@ -52,6 +53,7 @@ export const SOLDOUT = 'soldout';
 export const EXTENSION = 'extension';
 export const SHIFT = 'shift';
 export const HOLIDAY = 'holiday';
+export const CELEBRATION = 'celebration';
 export const PRICES = 'prices';
 export const ADDONS = 'addons';
 /** The whole menu, once one was sent from KBOSS (worker/menu-document.js). */
@@ -134,6 +136,7 @@ export async function readSettings(env, { fresh = false } = {}) {
       extension: null,
       deliveryShift: null,
       holiday: null,
+      celebration: null,
       // No binding, no overrides: the menu's own prices are the whole truth.
       prices: {},
       addons: null,
@@ -230,6 +233,7 @@ export function settingsFrom(all, unreadable = false) {
        them it is set days in advance — but it is the same shape underneath,
        and it lapses the same way. */
     holiday: normaliseHoliday(raw[HOLIDAY]),
+    celebration: normaliseHoliday(raw[CELEBRATION]),
     // So the admin page can say which of the two is in effect without guessing.
     hoursAreCustom: !!custom,
     /* When the hours last changed. The pages that state opening hours in their
@@ -792,7 +796,9 @@ export function normaliseHoliday(value, today = dayOf()) {
   // Already over is the same as never set. Both are Berlin calendar dates, so
   // this is a string comparison and no timezone can move it a day.
   if (until <= today) return null;
-  return { from, until };
+  /* What the band is dressed for, always answered: the occasion named at /admin, or the one
+     the calendar finds in the dates. */
+  return { from, until, theme: occasion(value.theme) || occasionOf(from, until) };
 }
 
 /** Announce a holiday: closed from `from`, back on `until` (both
@@ -802,7 +808,29 @@ export function normaliseHoliday(value, today = dayOf()) {
  *  or a stay longer than three months REFUSES THE WHOLE SAVE and returns null.
  *  The alternative is a band that publishes something nobody typed — and this
  *  one tells every guest the restaurant is shut. */
-export async function setHoliday(env, from, until, today = dayOf()) {
+export async function setHoliday(env, from, until, today = dayOf(), theme = null) {
+  const value = datesOf(from, until, theme, today);
+  if (!value) return null;
+  await put(env, HOLIDAY, value);
+  return normaliseHoliday(value, today);
+}
+
+/* The same band for days we are OPEN: a month of Ramadan, the weeks before Christmas. A row of
+   its own, on purpose. Everything that asks whether an order may be taken asks the holiday
+   (here, admission.js, order.js, KBOSS), and a greeting must have no way of answering. */
+export async function setCelebration(env, from, until, today = dayOf(), theme = null) {
+  const value = datesOf(from, until, theme, today);
+  if (!value) return null;
+  await put(env, CELEBRATION, value);
+  return normaliseHoliday(value, today);
+}
+
+export async function clearCelebration(env) {
+  await env.DB.prepare('DELETE FROM settings WHERE key = ?1').bind(CELEBRATION).run();
+  forgetCache(env);
+}
+
+function datesOf(from, until, theme, today) {
   const a = String(from || '').trim();
   const b = String(until || '').trim();
   if (!DATE.test(a) || !DATE.test(b) || b <= a || b <= today) return null;
@@ -810,9 +838,8 @@ export async function setHoliday(env, from, until, today = dayOf()) {
   const span = (Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / DAY_MS;
   if (!Number.isFinite(span) || span > HOLIDAY_MAX_DAYS) return null;
 
-  const value = { from: a, until: b };
-  await put(env, HOLIDAY, value);
-  return normaliseHoliday(value, today);
+  const named = occasion(theme);
+  return named ? { from: a, until: b, theme: named } : { from: a, until: b };
 }
 
 /** Take the band down now — the holiday is off, or it is over early. */
