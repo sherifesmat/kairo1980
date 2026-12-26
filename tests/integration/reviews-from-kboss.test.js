@@ -102,6 +102,10 @@ test('no reviews at all is a figure, with no rating beside it', async () => {
   assert.deepEqual(await tell(env, word({ rating: null, total: 0, gone })), [200, 'applied']);
   const now = await shown(env);
   assert.deepEqual([now.rating, now.totalRatings, now.reviews], [null, 0, []]);
+  // Also at the first reading that finds none, before it is sure which ones are gone.
+  const first = setUp();
+  await tell(first, word({ rating: null, total: 0, gone: [] }));
+  assert.deepEqual((await shown(first)).reviews, []);
 });
 
 test('the Worker is asked for reviews.json before the file is', () => {

@@ -64,7 +64,9 @@ export function reviewsNow(file, told) {
   const reviews = (file.reviews || []).filter(still);
   const newer = !file.lastUpdated || Date.parse(told.read_at) > Date.parse(file.lastUpdated);
   return newer
-    ? { ...file, lastUpdated: told.read_at, rating: told.rating, totalRatings: told.total, reviews }
+    ? { ...file, lastUpdated: told.read_at, rating: told.rating, totalRatings: told.total,
+      // None at all: then no card either, whether or not it is already sure which one went.
+      reviews: told.total === 0 ? [] : reviews }
     : { ...file, reviews };
 }
 
