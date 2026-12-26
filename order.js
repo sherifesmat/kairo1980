@@ -1431,6 +1431,8 @@
           bestRating: 5,
           worstRating: 1
         };
+      } else {
+        delete data.aggregateRating;
       }
 
       node.textContent = JSON.stringify(data, null, 2);
@@ -5820,8 +5822,7 @@
   // rendered on the page — inventing them is a structured-data violation.
   document.addEventListener('kairo:reviews', function (e) {
     var detail = e.detail || {};
-    if (!detail.rating || !detail.total) return;
-    schemaRating = { value: detail.rating, count: detail.total };
+    schemaRating = detail.rating && detail.total ? { value: detail.rating, count: detail.total } : null;
     updateSchemaHours();
   });
 

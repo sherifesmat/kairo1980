@@ -5,7 +5,8 @@
 CREATE TABLE reviews_told (
   id      INTEGER PRIMARY KEY CHECK (id = 1),
   read_at TEXT    NOT NULL CHECK (strftime('%Y-%m-%dT%H:%M:%fZ', read_at) IS read_at),
-  rating  REAL    NOT NULL CHECK (rating BETWEEN 1 AND 5),
-  total   INTEGER NOT NULL CHECK (typeof(total) = 'integer' AND total > 0),
-  gone    TEXT    NOT NULL CHECK (json_valid(gone))
+  rating  REAL,
+  total   INTEGER NOT NULL CHECK (typeof(total) = 'integer' AND total >= 0),
+  gone    TEXT    NOT NULL CHECK (json_valid(gone)),
+  CHECK (CASE total WHEN 0 THEN rating IS NULL ELSE rating IS NOT NULL AND rating BETWEEN 1 AND 5 END)
 );

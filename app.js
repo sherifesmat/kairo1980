@@ -139,6 +139,17 @@
     const summary = document.getElementById('reviewsSummary');
     if (!summary || !summaryFigures) return;
     const { rating, total } = summaryFigures;
+    summary.hidden = total === null;
+    if (total === null) { summary.innerHTML = ''; return; }
+    if (total === 0) {
+      const NONE = {
+        de: 'Noch keine Bewertungen auf Google',
+        en: 'No reviews on Google yet',
+        ar: 'لا توجد تقييمات على Google بعد'
+      };
+      summary.innerHTML = `<p class="reviews-count">${NONE[currentLang] || NONE.de}</p>`;
+      return;
+    }
     const locale = LOCALE[currentLang] || LOCALE.de;
     const OUT_OF = { de: 'von 5', en: 'out of 5', ar: 'من 5' };
     const ON_GOOGLE = {
@@ -192,8 +203,11 @@
       if (!res.ok) throw new Error('reviews.json returned ' + res.status);
       const data = await res.json();
       reviews = Array.isArray(data.reviews) ? data.reviews : [];
-      const rating = data.rating || 5;
-      const total = data.totalRatings || 0;
+      // No reviews at all is a figure; not knowing is not, and neither is ever a rating.
+      const none = data.totalRatings === 0;
+      const known = data.rating >= 1 && data.rating <= 5 && data.totalRatings > 0;
+      const rating = known ? data.rating : null;
+      const total = known ? data.totalRatings : none ? 0 : null;
 
       summaryFigures = { rating: rating, total: total };
       renderSummary();

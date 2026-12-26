@@ -4544,11 +4544,12 @@
   "path": "/api/commands/reviews",
   "request": {
    "version": 1,
+   "placeId": "ChIJdwpqXHy5l0cRyzEKo1_yYRE",
    "rating": 5,
    "total": 30,
    "readAt": "2026-12-14T11:59:00.000Z",
    "gone": [
-    "2026-10-01T21:45:51"
+    "2026-10-01T21:45:51.623181"
    ]
   },
   "status": 200,

@@ -150,7 +150,9 @@ const req = askGoogle(FIELDS, (res, data) => {
     try {
       const place = JSON.parse(data);
 
-      if (!place.rating) {
+      // Google says outright that there are none. That is an answer; an empty one is not.
+      const none = place.userRatingCount === 0 && !place.rating;
+      if (!place.rating && !none) {
         // Print the whole body, not the first 400 characters. The body that
         // started this was two characters long and the truncation hid nothing;
         // the next one may not be.
@@ -162,7 +164,7 @@ const req = askGoogle(FIELDS, (res, data) => {
 
       const output = {
         lastUpdated: now.toISOString(),
-        rating: place.rating,
+        rating: none ? null : place.rating,
         totalRatings: place.userRatingCount,
         reviews: (place.reviews || [])
           .filter(r => r.rating >= 4) // Only 4 and 5 star reviews
