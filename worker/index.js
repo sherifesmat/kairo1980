@@ -31,6 +31,7 @@ import {
   refusal as commandRefusal
 } from './commands.js';
 import { changeSetting, settingsLook, settingsAreOn, changeMenu, menuLook, menuIsOn } from './setting-commands.js';
+import { reviewsTold, reviewsFile } from './reviews.js';
 import { claim, refuseFenced, answerFromRow, payloadDigest, validCheckoutId } from './checkout.js';
 
 const JSON_HEADERS = {
@@ -56,6 +57,7 @@ export default {
       if (verify) return verify;
       const moved = permanentTwin(url);
       if (moved) return moved;
+      if (url.pathname === '/reviews.json') return reviewsFile(request, env);
       return withPolicy(url, await asset(request, env, url));
     }
 
@@ -119,6 +121,7 @@ async function route(request, env, ctx, url) {
   if (path === '/api/commands/settings' && method === 'POST') return commandDoor(request, env, whereSet(changeSetting));
   if (path === '/api/commands/menu/look' && method === 'POST') return commandDoor(request, env, menuLook);
   if (path === '/api/commands/menu' && method === 'POST') return commandDoor(request, env, whereMenu(changeMenu));
+  if (path === '/api/commands/reviews' && method === 'POST') return commandDoor(request, env, reviewsTold);
 
   if (path === '/api/orders/announce' && method === 'POST') return announceOrder(request, env, ctx);
 

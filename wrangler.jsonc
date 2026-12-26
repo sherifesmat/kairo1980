@@ -33,6 +33,8 @@
     // file and would publish whatever config.js said on the day it shipped.
     "run_worker_first": [
       "/", "/firmencatering",
+      // What Google shows now, laid over the weekly file (worker/reviews.js).
+      "/reviews.json",
       // The .html twins, so the Worker can answer 301 instead of the
       // platform's 307. Named one by one: googled7bbc73984e8deda.html is
       // Google's verification file and must never be redirected.

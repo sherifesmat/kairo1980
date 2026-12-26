@@ -106,6 +106,11 @@ browser script parses, that `zones.js` matches the spreadsheet, and regenerates
 workflow, because a push made by a GitHub Action does not trigger other
 workflows on its own.
 
+In between, KBOSS says what Google shows now (`POST /api/commands/reviews`,
+`worker/reviews.js`): `/reviews.json` is served by the Worker with that laid over the
+file, so a review Google took down leaves the texts, the rating, the count and the
+structured data at once. Without a word from KBOSS the file is served as it is.
+
 ## Security posture
 
 - Strict CSP with no `unsafe-inline`, which is why there is no inline script or

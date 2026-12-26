@@ -98,6 +98,10 @@ async function exchanges(t) {
   const asking = structuredClone(mine);
   find(asking, 'cola').allergens = null;
   await post('menu with an open question', 'menu', { commandId: id(9), expectedState: sent.state, value: asking });
+
+  // What Google says of the restaurant now. No guest's words, no names.
+  await post('reviews told', 'reviews', { rating: 5, total: 30, readAt: '2026-12-14T11:59:00.000Z',
+    gone: ['2026-10-01T21:45:51'] });
   return out;
 }
 

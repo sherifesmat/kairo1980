@@ -4538,5 +4538,23 @@
     }
    ]
   }
+ },
+ {
+  "name": "reviews told",
+  "path": "/api/commands/reviews",
+  "request": {
+   "version": 1,
+   "rating": 5,
+   "total": 30,
+   "readAt": "2026-12-14T11:59:00.000Z",
+   "gone": [
+    "2026-10-01T21:45:51"
+   ]
+  },
+  "status": 200,
+  "answer": {
+   "version": 1,
+   "outcome": "applied"
+  }
  }
 ]
