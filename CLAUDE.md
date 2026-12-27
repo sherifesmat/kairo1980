@@ -512,8 +512,9 @@ python -m http.server 8788
 
 ## Email
 
-`info@kairo1980.de` runs on Cloudflare Email Routing, forwarding to a personal
-Gmail. DNS (MX, SPF, DKIM, DMARC) is in place. To check whether the address
-actually accepts mail, an SMTP `RCPT TO` probe against `route1.mx.cloudflare.net`
-answers definitively without sending anything — `550 5.1.1 Address does not
-exist` means the routing rule is missing or its destination is unverified.
+`info@kairo1980.de` is a real mailbox at Zoho Mail (EU, plan Mail Lite) since
+27.12.2026; Cloudflare Email Routing is switched off. Zoho keeps every mail and
+forwards a copy to the owner's Gmail. DNS stays at Cloudflare: MX `mx`, `mx2` and
+`mx3.zoho.eu`, SPF `include:zohomail.eu`, DKIM `zmail._domainkey`, DMARC `p=none`.
+Leave the `zoho-verification` and `google-site-verification` TXT records alone.
+Mail programs use IMAP `imappro.zoho.eu:993` and SMTP `smtppro.zoho.eu:465`.
