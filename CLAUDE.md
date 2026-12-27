@@ -513,8 +513,8 @@ python -m http.server 8788
 ## Email
 
 `info@kairo1980.de` is a real mailbox at Zoho Mail (EU, plan Mail Lite) since
-27.12.2026; Cloudflare Email Routing is switched off. Zoho keeps every mail and
-forwards a copy to the owner's Gmail. DNS stays at Cloudflare: MX `mx`, `mx2` and
+27.12.2026; Cloudflare Email Routing is switched off. No copy goes
+to Gmail (owner, 27.12.2026). DNS stays at Cloudflare: MX `mx`, `mx2` and
 `mx3.zoho.eu`, SPF `include:zohomail.eu`, DKIM `zmail._domainkey`, DMARC `p=none`.
 Leave the `zoho-verification` and `google-site-verification` TXT records alone.
 Mail programs use IMAP `imappro.zoho.eu:993` and SMTP `smtppro.zoho.eu:465`.
