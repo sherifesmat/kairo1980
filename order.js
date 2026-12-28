@@ -370,6 +370,9 @@
       // German keeps the capitals: they are nouns.
       atPickup: 'Abholung', atDelivery: 'Lieferung',
       payMethod: 'Zahlungsart',
+      payConfigLoading: 'Online-Zahlungsarten werden geprüft …',
+      payConfigFailed: 'Online-Zahlungsarten konnten nicht geladen werden.',
+      payConfigRetry: 'Online-Zahlung erneut prüfen',
       payOptionOnline: 'Jetzt online bezahlen',
       payOptionOnSite: 'Bei Erhalt bezahlen',
       payOnlineHint: 'Im nächsten Schritt bezahlen Sie {total} mit Apple Pay, Google Pay, Karte oder PayPal. Danach öffnet sich WhatsApp mit Ihrer Bestellung.',
@@ -593,6 +596,9 @@
       payInvoice: 'Invoice (business customers)',
       atPickup: 'pickup', atDelivery: 'delivery',
       payMethod: 'Payment',
+      payConfigLoading: 'Checking online payment methods …',
+      payConfigFailed: 'Online payment methods could not be loaded.',
+      payConfigRetry: 'Check online payment again',
       payOptionOnline: 'Pay online now',
       payOptionOnSite: 'Pay on arrival',
       payOnlineHint: 'In the next step you pay {total} with Apple Pay, Google Pay, card or PayPal. WhatsApp then opens with your order.',
@@ -814,6 +820,9 @@
       payInvoice: 'فاتورة (لعملاء الشركات)',
       atPickup: 'استلام', atDelivery: 'توصيل',
       payMethod: 'طريقة الدفع',
+      payConfigLoading: 'بنراجع طرق الدفع أونلاين …',
+      payConfigFailed: 'مقدرناش نحمّل طرق الدفع أونلاين.',
+      payConfigRetry: 'جرّب تحميل طرق الدفع أونلاين تاني',
       payOptionOnline: 'ادفع أونلاين دلوقتي',
       payOptionOnSite: 'الدفع عند الاستلام',
       payOnlineHint: 'في الخطوة الجاية هتدفع {total} بـ Apple Pay أو Google Pay أو الكارت أو PayPal. وبعدين هيفتح واتساب بطلبك.',
@@ -3262,7 +3271,7 @@
          /admin set pickup-only the basket offered no way to pay online at all —
          the last online payment was 25.10.2026. Loop WEBSITE_ORDERING, D. */
       return '<p class="cart-note">' + escapeHtml(t().pickupLabel) + ' · Rostocker Straße 20a, Hockenheim</p>' +
-        payHtml();
+        paymentChoiceHtml();
     }
     var L = t();
     syncType();
@@ -3287,7 +3296,7 @@
       '<p class="cart-note is-pickup-only" id="cartTypeNote"' + (blocked ? '' : ' hidden') + '>' +
         (blocked ? escapeHtml(noteText) : '') +
       '</p>' +
-      payHtml();
+      paymentChoiceHtml();
   }
 
   /* --- paying -------------------------------------------------------------
@@ -3333,9 +3342,16 @@
     var L = t();
     syncPay();
 
-    // Without PayPal there is no choice to make, only a fact to state.
+    // A slow or failed check is not the same as a confirmed cash-only checkout.
     if (!payChoosable()) {
-      return '<p class="cart-pay">' + escapeHtml(payOnSiteText(form.type)) + '</p>';
+      var checking = '';
+      if (CFG.payment && CFG.payment.prepayOnline && !payCfg) {
+        checking = '<p class="cart-note" role="status">' +
+          escapeHtml(payCfgPending ? L.payConfigLoading : L.payConfigFailed) + '</p>' +
+          (payCfgPending ? '' : '<button type="button" class="cart-alt" data-pay-config-retry>' +
+            escapeHtml(L.payConfigRetry) + '</button>');
+      }
+      return '<p class="cart-pay">' + escapeHtml(payOnSiteText(form.type)) + '</p>' + checking;
     }
 
     var online = form.pay === 'online';
@@ -3352,6 +3368,10 @@
       // Only shown where it is relevant, so it reads as a fact and not a slogan.
       (online ? '<p class="cart-pay-trust">' + escapeHtml(L.paySecure) + '</p>' : '') +
       '</fieldset>';
+  }
+
+  function paymentChoiceHtml() {
+    return '<div id="cartPaymentChoice">' + payHtml() + '</div>';
   }
 
   // Repaints only the delivery/pickup control. The chosen time turns delivery
@@ -3514,35 +3534,60 @@
 
   /* Online payment needs the switch in config.js AND a payment account the
      server can actually use. The second half is not knowable in the browser,
-     so the server is asked — once, when the basket is first opened.
+     so the server is asked when the basket is first opened. A failed request
+     is not an authoritative answer: retry once, then allow another check.
 
      Not on page load: a visitor who reads the menu and leaves should cost one
      request for the menu and nothing else. And not the payment SDK either —
      that is fetched by pay.js only once a guest chooses to pay online, which
      is what keeps "no third-party requests on load" true. */
   var payCfg = null;
-  var payCfgAsked = false;
+  var payCfgPending = false;
 
   function onlinePayEnabled() {
-    return !!(payCfg && payCfg.online && CFG.payment && CFG.payment.prepayOnline);
+    return !!(payCfg && payCfg.online === true && payCfg.methods.length &&
+      CFG.payment && CFG.payment.prepayOnline);
+  }
+
+  function refreshPaymentChoice() {
+    // Update only the payment choice: a slow mobile connection must not
+    // rebuild the form or steal the caret from a guest typing their details.
+    var choice = document.getElementById('cartPaymentChoice');
+    if (!choice || !els.panel || els.panel.hidden || showingOutcome()) return;
+    choice.innerHTML = payHtml();
+    paintSendButton();
+  }
+
+  function fetchPayConfig() {
+    var controller = new AbortController();
+    var timeout = setTimeout(function () { controller.abort(); }, 6000);
+    return fetch('/api/payments/config', { credentials: 'same-origin', signal: controller.signal })
+      .then(function (res) {
+        if (!res.ok) throw new Error('payment config unavailable');
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data || typeof data.online !== 'boolean' || !Array.isArray(data.methods) ||
+            (data.online && !data.methods.length)) throw new Error('invalid payment config');
+        return data;
+      })
+      .finally(function () { clearTimeout(timeout); });
   }
 
   function ensurePayConfig() {
-    if (payCfgAsked || !(CFG.payment && CFG.payment.prepayOnline)) return;
-    payCfgAsked = true;
-    fetch('/api/payments/config', { credentials: 'same-origin' })
-      .then(function (res) { return res.ok ? res.json() : null; })
-      .then(function (data) {
-        if (!data || !data.online) return;
-        payCfg = data;
-        // The option only now became known; redraw the basket if it is what is
-        // on screen. A handover or a pay step is never drawn over: after a
-        // reload this answer arrives just after the recovered order is shown.
-        if (els.panel && !els.panel.hidden && !showingOutcome()) paintPanel();
-        renderPaymentNote();
-        applyConfig();
+    if (payCfg || payCfgPending || !(CFG.payment && CFG.payment.prepayOnline)) return;
+    payCfgPending = true;
+    refreshPaymentChoice();
+    return fetchPayConfig()
+      .catch(function () {
+        return new Promise(function (resolve) { setTimeout(resolve, 750); }).then(fetchPayConfig);
       })
-      .catch(function () { /* offline — the basket simply offers paying in person */ });
+      .then(function (data) { payCfg = data; }, function () { /* retry remains available */ })
+      .then(function () {
+        payCfgPending = false;
+        refreshPaymentChoice();
+        if (payCfg) applyConfig();
+      });
   }
 
   function joinList(parts) {
@@ -3980,7 +4025,7 @@
   function loadPay(done) {
     if (window.KairoPay) { done(true); return; }
     var script = document.createElement('script');
-    script.src = 'pay.js?v=newyear-2';
+    script.src = 'pay.js?v=newyear-3';
     script.onload = function () { done(!!window.KairoPay); };
     script.onerror = function () { done(false); };
     document.head.appendChild(script);
@@ -5068,6 +5113,11 @@
         form.type = type.getAttribute('data-type');
         rememberForm();
         paintPanel();
+        return;
+      }
+
+      if (e.target.closest('[data-pay-config-retry]')) {
+        ensurePayConfig();
         return;
       }
 

@@ -549,3 +549,65 @@ for (const [answer, outcome] of [['cancelled', 'goes on site, once the provider 
     expect(stub.captures).toBe(0);
   });
 }
+
+test('a failed payment config request is retried and does not lose the guest’s draft', async ({ page }) => {
+  await stubPayments(page, { methods: ['card', 'paypal'] });
+  let calls = 0;
+  let release;
+  const delayed = new Promise((resolve) => { release = resolve; });
+  await page.route('**/api/payments/config', async (route) => {
+    if (++calls === 1) return route.abort('failed');
+    if (calls === 2) await delayed;
+    return route.fallback();
+  });
+  await page.goto('/?lang=en');
+  await addItem(page, 'hummus', 1);
+  await openBasket(page);
+  await expect(page.getByRole('status', { name: '' }).filter({ hasText: 'Checking online payment methods' })).toBeVisible();
+  await page.locator('#fName').fill('Test name');
+  await page.locator('#fName').focus();
+  release();
+  await expect(page.locator('[data-pay="online"]')).toBeVisible();
+  await expect(page.locator('#fName')).toHaveValue('Test name');
+  await expect(page.locator('#fName')).toBeFocused();
+  expect(calls).toBe(2);
+
+  await choosePickup(page);
+  await expect(page.locator('[data-pay="online"]')).toBeVisible();
+  if (await serviceMode(page) !== 'pickup') {
+    await chooseDelivery(page);
+    await expect(page.locator('[data-pay="online"]')).toBeVisible();
+  }
+});
+
+test('after two failed checks the guest can retry without reloading or losing the basket', async ({ page }) => {
+  await stubPayments(page, { methods: ['card', 'paypal'] });
+  let calls = 0;
+  await page.route('**/api/payments/config', (route) => {
+    if (++calls <= 2) return route.fulfill({ status: 503, body: 'temporarily unavailable' });
+    return route.fallback();
+  });
+  await page.goto('/?lang=en');
+  await addItem(page, 'hummus', 1);
+  await openBasket(page);
+  const retry = page.getByRole('button', { name: 'Check online payment again' });
+  await expect(retry).toBeVisible();
+  await expect(page.locator('[data-pay="online"]')).toHaveCount(0);
+  await expect(page.locator('#cartSend')).toBeEnabled();
+  await retry.click();
+  await expect(page.locator('[data-pay="online"]')).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  await expect(page.locator('#cartFabCount')).toHaveText('1');
+  expect(calls).toBe(3);
+});
+
+test('online true without any methods never promises the guest online payment', async ({ page }) => {
+  await page.route('**/api/payments/config', (route) => route.fulfill({
+    json: { online: true, methods: [] }
+  }));
+  await page.goto('/?lang=en');
+  await addItem(page, 'hummus', 1);
+  await openBasket(page);
+  await expect(page.getByRole('button', { name: 'Check online payment again' })).toBeVisible();
+  await expect(page.locator('[data-pay="online"]')).toHaveCount(0);
+});
