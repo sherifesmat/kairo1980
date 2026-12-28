@@ -1907,6 +1907,14 @@
     return h.from && h.until && today >= h.from && today < h.until ? offer : null;
   }
 
+  /* The time-limited offer while it runs, or null. The same rule as seasonPercent() in
+     worker/pricing.js, which has the last word. */
+  function seasonOffer(now) {
+    var offer = CFG.order.seasonOffer;
+    var today = (now || berlinNow() || {}).iso;
+    return offer && today && today >= offer.from && today < offer.until ? offer : null;
+  }
+
   // The last day the code can be used: its own last day or the closure's, whichever is first.
   function codeLastDay() {
     var ends = [(CFG.order.closureCode || {}).until, (CFG.holiday || {}).until].filter(Boolean).sort();
@@ -1937,6 +1945,8 @@
                CFG.order.businessPickupDiscountPercent != null)
       ? CFG.order.businessPickupDiscountPercent
       : (CFG.order.directDiscountPercent || 0);
+    var season = seasonOffer();
+    if (season) pct = Math.max(pct, season.percent);
     var discount = Math.round(subtotal * pct) / 100;
 
     // The delivery fee sits OUTSIDE the discount: the 10 % is a discount on
@@ -3960,7 +3970,7 @@
   function loadPay(done) {
     if (window.KairoPay) { done(true); return; }
     var script = document.createElement('script');
-    script.src = 'pay.js?v=festive-4';
+    script.src = 'pay.js?v=newyear-1';
     script.onload = function () { done(!!window.KairoPay); };
     script.onerror = function () { done(false); };
     document.head.appendChild(script);
@@ -5239,6 +5249,7 @@
       closureCode: (CFG.order.closureCode || {}).code,
       closureCodeTo: codeLastDay(),
       closurePercent: (CFG.order.closureCode || {}).percent,
+      seasonPercent: (CFG.order.seasonOffer || {}).percent,
       // The two delivery rules as sentences, written from the same config the
       // basket applies. Wherever a page shows a minimum or a threshold it can
       // print the rule with it, and neither can be edited into disagreeing
@@ -5363,9 +5374,10 @@
      holiday ends, without a reload. */
   function renderBands(now) {
     var holiday = holidayRunning(now);
-    var greeting = !holiday && (!!festivePreview() || greetingRunning(now));
-    var event = !holiday && !greeting && bandRunning(CFG.event, now);
-    var businessOn = !!(CFG.business || {}).enabled && !holiday && !greeting && !event;
+    var season = !holiday && !festivePreview() && seasonOffer(now);
+    var greeting = !holiday && !season && (!!festivePreview() || greetingRunning(now));
+    var event = !holiday && !season && !greeting && bandRunning(CFG.event, now);
+    var businessOn = !!(CFG.business || {}).enabled && !holiday && !season && !greeting && !event;
 
     [].forEach.call(document.querySelectorAll('[data-requires="holiday"]'), function (el) {
       el.hidden = !holiday;
@@ -5377,13 +5389,16 @@
     [].forEach.call(document.querySelectorAll('[data-requires="celebration"]'), function (el) {
       el.hidden = !greeting;
     });
+    [].forEach.call(document.querySelectorAll('[data-requires="season-offer"]'), function (el) {
+      el.hidden = !season;
+    });
     [].forEach.call(document.querySelectorAll('[data-requires="event"]'), function (el) {
       el.hidden = !event;
     });
     [].forEach.call(document.querySelectorAll('.announce[data-requires="business"]'), function (el) {
       el.hidden = !businessOn;
     });
-    dressBand(holiday ? CFG.holiday : greeting ? (CFG.celebration || {}) : null, holiday, now);
+    dressBand(holiday ? CFG.holiday : season || (greeting ? (CFG.celebration || {}) : null), holiday, now);
   }
 
   /* A greeting for days the kitchen is open. Shown on its own days only, like the festival: it
@@ -5429,14 +5444,14 @@
       if (festiveAsked) return;
       festiveAsked = true;
       var script = document.createElement('script');
-      script.src = '/festive.js?v=festive-4';
+      script.src = '/festive.js?v=newyear-1';
       script.onload = function () { renderBands(); };
       document.head.appendChild(script);
       return;
     }
     var away = closed && (now || berlinNow()).iso >= block.from;
     window.KairoFestive.dress(
-      document.querySelector(closed ? '.announce-holiday' : '.announce-greeting'), {
+      document.querySelector(closed ? '.announce-holiday' : '.announce-greeting:not([hidden])'), {
         theme: theme,
         from: block.from || todayISO(),
         until: block.until || todayISO(),

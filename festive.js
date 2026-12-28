@@ -48,10 +48,10 @@
         en: 'To a year of good food and good company',
         ar: 'سنة كلها أكل حلو ولمّة حلوة'
       },
-      sky: ['#03061a', '#0d1440', '#2a2260', '#6b3f72'], sand: ['#6d5470', '#2a1d3c'],
+      sky: ['#02030f', '#071a33', '#0d3b4f', '#1d6a6e'], sand: ['#14344a', '#05101f'],
       stone: ['#c69a63', '#4d3650'],
-      lights: ['#ffd24a', '#fff3c9', '#ff8bd0', '#7fd3ff'],
-      bulbs: true, outline: true, fireworks: 1, confetti: true
+      lights: ['#ffd24a', '#fff3c9', '#ff6f91', '#5ff0d8'],
+      city: true, countdown: true, fireworks: 1.6, confetti: true
     },
     ramadan: {
       title: { de: 'Ramadan Kareem', en: 'Ramadan Kareem', ar: 'رمضان كريم' },
@@ -110,11 +110,11 @@
 
   var WORDS = {
     de: { days: 'Tage', hours: 'Std.', minutes: 'Min.', seconds: 'Sek.', until: 'bis wir wieder öffnen',
-      again: '✨ Noch einmal ansehen', enter: 'Weiter zur Website', intro: 'Festlicher Gruß' },
+      newYear: 'bis zum neuen Jahr', again: '✨ Noch einmal ansehen', enter: 'Weiter zur Website', intro: 'Festlicher Gruß' },
     en: { days: 'days', hours: 'hours', minutes: 'min', seconds: 'sec', until: 'until we open again',
-      again: '✨ Watch it again', enter: 'Continue to the website', intro: 'A festive greeting' },
+      newYear: 'until the new year', again: '✨ Watch it again', enter: 'Continue to the website', intro: 'A festive greeting' },
     ar: { days: 'يوم', hours: 'ساعة', minutes: 'دقيقة', seconds: 'ثانية', until: 'ونفتح تاني',
-      again: '✨ شوفها تاني', enter: 'كمّل للموقع', intro: 'تهنئة العيد' }
+      newYear: 'على السنة الجديدة', again: '✨ شوفها تاني', enter: 'كمّل للموقع', intro: 'تهنئة العيد' }
   };
 
   function lang() {
@@ -198,13 +198,14 @@
     function lay() {
       var rnd = dice(1980), narrow = w < 760, i;
       s = Math.min(1.7, Math.max(0.62, (full ? Math.min(w / 900, h / 620) : h / 420)));
-      ground = h * (full ? 0.84 : 0.86);
+      ground = h * (theme.city ? (full ? 0.76 : 0.74) : full ? 0.84 : 0.86);
       var big = narrow
         ? { x: w * 0.5, half: Math.min(w * 0.46, h * 0.36), high: Math.min(w * 0.6, h * (full ? 0.42 : 0.29)) }
         : { x: w * (full ? 0.84 : 0.81), half: h * (full ? 0.42 : 0.5), high: h * (full ? 0.54 : 0.62) };
       pyramids = narrow
         ? [{ x: w * 0.04, half: w * 0.3, high: big.high * 0.55 }, { x: w * 0.98, half: w * 0.3, high: big.high * 0.5 }, big]
         : [{ x: w * 0.3, half: h * 0.24, high: h * 0.25 }, { x: w * 0.13, half: h * 0.38, high: h * 0.45 }, big];
+      if (theme.city) pyramids = [];   // the city and the river instead
       stars = [];
       for (i = 0; i < Math.min(190, w * h / 4200); i++) {
         stars.push({ x: rnd() * w, y: rnd() * ground * 0.86, r: 0.4 + rnd() * 1.3, p: rnd() * TAU, v: 0.6 + rnd() * 1.6 });
@@ -381,6 +382,7 @@
           });
         }
       }
+      if (theme.city) { cairo(b); return; }
       dune(b, ground - 6 * s, 20 * s, 2.1, [theme.sand[1], theme.sand[1]]);
       if (theme.mosque) mosque(b, narrow ? w * 0.2 : w * 0.5, s * (narrow ? 0.62 : 0.85), '#1a1430');
       for (i = 0; i < pyramids.length; i++) pyramid(b, pyramids[i], i < 2);
@@ -394,6 +396,86 @@
       palm(b, narrow ? w * 0.93 : w * 0.985, ground + 24 * s, (narrow ? 0.8 : 1.1) * s, tree);
       if (theme.gifts) gifts(b);
       if (theme.eggs) eggs(b);
+    }
+
+    /* Where the tower stands. */
+    function towerX() { return w < 760 ? w * 0.17 : w * 0.82; }
+
+    /* Cairo across the river: the houses with their windows lit, the domes, and the tower with
+       its lotus crown. */
+    function cairo(b) {
+      var rnd = dice(2027), x = -10, i, tallness = full ? 2 : 1;
+      var water = b.createLinearGradient(0, ground, 0, h);
+      water.addColorStop(0, theme.sand[0]); water.addColorStop(1, theme.sand[1]);
+      while (x < w) {
+        var wide = (20 + rnd() * 34) * s, high = (18 + rnd() * 52) * s * tallness;
+        b.fillStyle = '#0a1226'; b.fillRect(x, ground - high, wide + 1, high);
+        if (rnd() < 0.2) { b.beginPath(); b.arc(x + wide / 2, ground - high, wide * 0.36, Math.PI, 0); b.fill(); }
+        for (var wy = ground - high + 6 * s; wy < ground - 5 * s; wy += 9 * s) {
+          for (var wx = x + 4 * s; wx < x + wide - 4 * s; wx += 8 * s) {
+            if (rnd() < 0.36) { b.fillStyle = rnd() < 0.8 ? '#ffd98a' : '#9fe8ff'; b.fillRect(wx, wy, 3 * s, 4 * s); }
+          }
+        }
+        x += wide;
+      }
+      b.fillStyle = water; b.fillRect(0, ground, w, h - ground);
+      var tx = towerX(), tall = h * (full ? 0.4 : 0.36), top = ground - tall, half = (full ? 14 : 9) * s;
+      b.fillStyle = '#15213f';
+      b.beginPath(); b.moveTo(tx - half * 1.3, ground); b.lineTo(tx - half, top + 22 * s); b.lineTo(tx + half, top + 22 * s); b.lineTo(tx + half * 1.3, ground); b.closePath(); b.fill();
+      b.save(); b.clip(); b.strokeStyle = 'rgba(255,205,120,0.75)'; b.lineWidth = 1;
+      for (i = -2; i < tall / (9 * s) + 2; i++) {
+        var y = top + i * 9 * s;
+        b.beginPath(); b.moveTo(tx - half * 2, y); b.lineTo(tx + half * 2, y + 30 * s); b.moveTo(tx + half * 2, y); b.lineTo(tx - half * 2, y + 30 * s); b.stroke();
+      }
+      b.restore();
+      // The crown: the petals of a lotus, and the needle above them.
+      b.fillStyle = '#f0c46a';
+      [-2, -1, 0, 1, 2].forEach(function (k) {
+        b.beginPath(); b.moveTo(tx + k * 3 * s, top + 24 * s);
+        b.quadraticCurveTo(tx + k * 11 * s, top + 12 * s, tx + k * 7.5 * s, top - (3 - Math.abs(k)) * 4 * s + 6 * s);
+        b.quadraticCurveTo(tx + k * 3 * s, top + 10 * s, tx + k * 3 * s, top + 24 * s); b.fill();
+      });
+      b.fillRect(tx - 1, top - 30 * s, 2, 30 * s);
+      // What stands on the bank, once more in the water.
+      b.globalAlpha = 0.22;
+      for (i = 0; i < 90; i++) {
+        b.fillStyle = i % 5 ? '#ffd98a' : '#9fe8ff';
+        b.fillRect(rnd() * w, ground + 3 + rnd() * (h - ground), (6 + rnd() * 16) * s, 1.4);
+      }
+      b.fillStyle = '#f0c46a';
+      for (i = 0; i < 9; i++) b.fillRect(tx - (9 - i) * s + Math.sin(i * 2) * 3, ground + 4 + i * 7 * s, (18 - i * 2) * s, 2);
+      b.globalAlpha = 1;
+    }
+
+    /* A felucca with a lamp aboard, its sail glowing, on the river. */
+    function river(t) {
+      var i, narrow = w < 760, x = w * (narrow ? 0.62 : 0.6) + Math.sin(t * 0.16) * w * 0.05, size = (narrow ? 1.25 : 1.5) * s * (full ? 1.6 : 1);
+      g.strokeStyle = 'rgba(160,240,230,0.35)'; g.lineWidth = 1.4;
+      for (i = 0; i < 40; i++) {
+        var ry = ground + 6 + (i * 37 % 100) / 100 * (h - ground), rx = ((i * 73 % 100) / 100 + Math.sin(t * 0.4 + i) * 0.014) * w;
+        g.globalAlpha = 0.3 + 0.7 * Math.abs(Math.sin(t * 1.1 + i * 1.9)); g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx + (10 + i % 5 * 8) * s, ry); g.stroke();
+      }
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = 'lighter';
+      glow(g, x + 16 * size, ground - 24 * size, 66 * size, '#ffb347', 0.55);
+      for (i = 0; i < 6; i++) glow(g, x + 14 * size + Math.sin(t * 2 + i) * 4, ground + (22 + i * 9) * s, (18 - i * 2) * s, '#ffb347', 0.4);
+      g.globalCompositeOperation = 'source-over';
+      felucca(x, size, t);
+      felucca(((t * 0.006 + (narrow ? 0.12 : 0.22)) % 1.2 - 0.1) * w, 0.55 * s, t);
+      // Lanterns let go from the bank, rising.
+      for (i = 0; i < (narrow ? 9 : 18); i++) {
+        var up = (i * 0.137 + t * (0.022 + i % 3 * 0.006)) % 1, lx = ((i * 0.618) % 1) * w + Math.sin(t * 0.7 + i) * 9 * s;
+        var ly = ground - up * ground * 0.95, r = (3.2 + i % 3 * 1.3) * s, fade = clamp((1 - up) * 1.6) * clamp(up * 8);
+        g.globalCompositeOperation = 'lighter'; glow(g, lx, ly, r * 4.5, '#ff9d2e', 0.6 * fade); g.globalCompositeOperation = 'source-over';
+        g.globalAlpha = fade; g.fillStyle = '#ffc56b';
+        g.beginPath(); g.moveTo(lx - r, ly - r * 1.3); g.lineTo(lx + r, ly - r * 1.3); g.lineTo(lx + r * 0.65, ly + r); g.lineTo(lx - r * 0.65, ly + r); g.closePath(); g.fill();
+        g.globalAlpha = 1;
+      }
+      var beat = 0.6 + 0.4 * Math.sin(t * 3);
+      g.globalCompositeOperation = 'lighter';
+      glow(g, towerX(), ground - h * (full ? 0.4 : 0.36) - 30 * s, 12 * s, '#ff6f91', beat);
+      glow(g, towerX(), ground - h * (full ? 0.4 : 0.36) + 8 * s, 30 * s, '#ffd24a', 0.45);
+      g.globalCompositeOperation = 'source-over';
     }
 
     function gifts(b) {
@@ -577,7 +659,7 @@
     this.draw = function (t) {
       if (!resize()) return;
       var dt = Math.min(0.05, Math.max(0, t - last)), i, b; last = t;
-      var narrow = w < 760, top = pyramids[2], ax = top.x, ay = ground - top.high;
+      var narrow = w < 760, top = pyramids[2] || { x: w * 0.5, high: h * 0.4 }, ax = top.x, ay = ground - top.high;
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
       g.drawImage(still, 0, 0, w, h);
 
@@ -653,6 +735,7 @@
         felucca(((t * 0.008 + 0.36) % 1.2 - 0.1) * w, 0.95 * s, t);
         felucca(((t * 0.005 + 0.1) % 1.2 - 0.1) * w, 0.58 * s, t);
       }
+      if (theme.city) river(t);
       if (theme.camels) caravan(t);
       if (theme.lanterns) {
         var at = narrow ? [0.07, 0.24, 0.76, 0.93] : [0.04, 0.17, 0.255, 0.7, 0.86, 0.95];
@@ -691,7 +774,7 @@
     };
   }
 
-  function counter(parent, at) {
+  function counter(parent, at, until) {
     var box = make('div', 'festive-count', parent), cells = {};
     ['days', 'hours', 'minutes', 'seconds'].forEach(function (key) {
       var cell = make('div', 'festive-count-box', box);
@@ -709,7 +792,7 @@
         if (shown[key] !== text) cells[key].number.textContent = shown[key] = text;
         cells[key].word.textContent = WORDS[lang()][key];
       });
-      label.textContent = WORDS[lang()].until;
+      label.textContent = WORDS[lang()][until];
     };
   }
 
@@ -800,7 +883,11 @@
     var now = worn = { key: key, band: band, stage: stage, theme: theme, options: options };
     var canvas = make('canvas', 'festive-canvas', stage);
     canvas.setAttribute('aria-hidden', 'true');
-    var text = words(stage, now), count = counter(text.box, options.reopensAt), again = null;
+    // The new year is counted down to, unless the day we open again is what matters.
+    var closedUntil = options.reopensAt > Date.now();
+    var midnight = theme.countdown ? Date.parse(yearOf(options.from) + '-01-01T00:00:00+01:00') : NaN;
+    var text = words(stage, now), again = null;
+    var count = counter(text.box, closedUntil ? options.reopensAt : midnight, closedUntil ? 'until' : 'newYear');
     if (!CALM) {
       again = make('button', 'festive-again', stage);
       again.type = 'button';

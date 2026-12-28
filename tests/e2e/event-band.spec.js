@@ -38,6 +38,8 @@ async function setWindow(page, from, until) {
        band, so it is cleared for them; the ranking itself is under test in
        holiday-band.spec.js. */
     window.KAIRO_CONFIG.holiday = null;
+    // So does a time-limited offer, while it runs.
+    window.KAIRO_CONFIG.order.seasonOffer = null;
     document.dispatchEvent(new CustomEvent('kairo:lang',
       { detail: document.documentElement.lang }));
   }, [from, until]);
@@ -90,6 +92,8 @@ test('switched off in config, nothing appears whatever the date', async ({ page 
   await page.evaluate((t) => {
     window.KAIRO_CONFIG.event = { enabled: false, from: t, until: '2099-01-01', ringDistanceKm: 2 };
     window.KAIRO_CONFIG.holiday = null;
+    // So does a time-limited offer, while it runs.
+    window.KAIRO_CONFIG.order.seasonOffer = null;
     document.dispatchEvent(new CustomEvent('kairo:lang',
       { detail: document.documentElement.lang }));
   }, today);

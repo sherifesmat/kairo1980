@@ -143,7 +143,13 @@ test('@gate a pickup Extras order is priced, sent to WhatsApp and recorded in th
   await choosePickup(page);
 
   const food = await expectedFood(page, false);
-  const pct = await page.evaluate(() => window.KAIRO_CONFIG.order.directDiscountPercent);
+  const pct = await page.evaluate(() => {
+    // The rate in force today: the time-limited offer replaces the usual one on its days.
+    const { directDiscountPercent, seasonOffer } = window.KAIRO_CONFIG.order;
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+    const on = seasonOffer && today >= seasonOffer.from && today < seasonOffer.until;
+    return on ? Math.max(directDiscountPercent, seasonOffer.percent) : directDiscountPercent;
+  });
   const quote = await workerQuote(page);
   expect(quote.subtotal, 'the Worker prices the page\'s own prices').toBe(food);
   expect(quote.discount).toBe(Math.round(food * pct / 100));
@@ -201,7 +207,13 @@ test('the Extras with a Hawawshy and fries, ordered in Arabic, reads right to le
   await choosePickup(page);
 
   const food = await expectedFood(page, true);
-  const pct = await page.evaluate(() => window.KAIRO_CONFIG.order.directDiscountPercent);
+  const pct = await page.evaluate(() => {
+    // The rate in force today: the time-limited offer replaces the usual one on its days.
+    const { directDiscountPercent, seasonOffer } = window.KAIRO_CONFIG.order;
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+    const on = seasonOffer && today >= seasonOffer.from && today < seasonOffer.until;
+    return on ? Math.max(directDiscountPercent, seasonOffer.percent) : directDiscountPercent;
+  });
   const quote = await workerQuote(page);
   expect(quote.subtotal, 'the Worker prices the page\'s own prices').toBe(food);
   expect(quote.discount).toBe(Math.round(food * pct / 100));
