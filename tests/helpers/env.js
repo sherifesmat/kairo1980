@@ -1,7 +1,3 @@
-/* Tests of the usual prices are about the usual prices, on whatever day they run: the
-   time-limited offer is off here. season-offer.test.js turns it on. */
-import { CONFIG } from '../../worker/site-data.js';
-CONFIG.order.seasonOffer = null;
 /* Test doubles for the two things the Worker gets from Cloudflare: the static
    assets it reads the menu out of, and the database.
 

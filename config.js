@@ -53,11 +53,11 @@ window.KAIRO_CONFIG = {
        the basket mirrors it. null -> no code. (owner, 24.12.2026) */
     closureCode: { code: 'XMAS20', percent: 20, from: '2026-12-24', until: '2026-12-28' },
 
-    /* A time-limited offer for everybody, taken by itself: no code. It applies to
-       orders PLACED on these days (Berlin, `until` is exclusive), replaces the
+    /* A time-limited code for everybody who types it, delivery or pickup. It counts
+       for orders PLACED on these days (Berlin, `until` is exclusive), replaces the
        direct discount and is never added to it. It ends by itself. worker/pricing.js
-       decides; the basket and the band mirror it. null -> no offer. (owner, 28.12.2026) */
-    seasonOffer: { percent: 20, from: '2026-12-28', until: '2027-01-01', theme: 'newyear' },
+       decides; the basket and the band mirror it. null -> no code. (owner, 28.12.2026) */
+    seasonOffer: { code: 'NEWYEAR20', percent: 20, from: '2026-12-28', until: '2027-01-01', theme: 'newyear' },
 
     // Optional better rate for company orders that are collected in person.
     // Currently OFF: one rate, 10 %, for every order placed through this site —

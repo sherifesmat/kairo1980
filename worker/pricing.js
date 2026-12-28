@@ -65,11 +65,12 @@ export function closureCodePercent(settings, req, now) {
   return offer.percent;
 }
 
-/* The time-limited offer (config.js -> order.seasonOffer): its percent on the days it
-   runs, or null. */
-export function seasonPercent(now) {
+/* The time-limited code (config.js -> order.seasonOffer): the percent it gives, or null
+   when it does not count: the wrong word or another day. */
+export function seasonCodePercent(req, now) {
   const offer = (CONFIG.order || {}).seasonOffer;
-  if (!offer) return null;
+  if (!offer || typeof req.code !== 'string') return null;
+  if (req.code.trim().toUpperCase() !== offer.code) return null;
   const today = dayOf(now);
   return today >= offer.from && today < offer.until ? offer.percent : null;
 }
@@ -139,14 +140,13 @@ export async function quote(env, req, now = Date.now()) {
   const order = CONFIG.order || {};
   /* A code that does not count is refused, never quietly priced without it: the
      guest was shown the total with it. */
-  const byCode = req.code == null || req.code === '' ? null : closureCodePercent(settings, req, now);
+  const byCode = req.code == null || req.code === '' ? null : (closureCodePercent(settings, req, now) ?? seasonCodePercent(req, now));
   if (byCode === null && req.code) {
     throw new PricingError('code_invalid', 'This discount code is not valid for this order.');
   }
-  const usual = byCode !== null ? byCode : (business && type === 'pickup' && order.businessPickupDiscountPercent != null)
+  const percent = byCode !== null ? byCode : (business && type === 'pickup' && order.businessPickupDiscountPercent != null)
     ? order.businessPickupDiscountPercent
     : (order.directDiscountPercent || 0);
-  const percent = Math.max(usual, seasonPercent(now) || 0);
   const discount = Math.round(subtotal * percent / 100);
 
   const zone = type === 'delivery' ? zoneFor(req.postcode, req.town) : null;

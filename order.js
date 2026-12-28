@@ -256,6 +256,7 @@
       offHolidayBackOn: 'Ab {date} sind wir, so Gott will, wieder für Sie da.',
       codeLabel: 'Rabattcode',
       codeOffer: 'Nur bis {last}: Mit dem Code {code} bekommen Sie {percent} % statt {normal} % Rabatt, wenn Sie jetzt für die Zeit ab {date} vorbestellen.',
+      seasonCodeOffer: 'Geben Sie den Code {code} ein und sparen Sie {percent} % statt {normal} %, nur bis {last}.',
       codeUnknown: 'Diesen Code kennen wir leider nicht.',
       codeNeedsTime: 'Code erkannt. Bitte wählen Sie oben eine Zeit ab {date}, dann gelten die {percent} %.',
       codeApplied: '✓ {percent} % Rabatt sind abgezogen (statt {normal} %).',
@@ -487,6 +488,7 @@
       offHolidayBackOn: 'God willing, we will be back for you on {date}.',
       codeLabel: 'Discount code',
       codeOffer: 'Only until {last}: with the code {code} you get {percent}% off instead of {normal}% when you pre-order now for {date} or later.',
+      seasonCodeOffer: 'Enter the code {code} to get {percent}% off instead of {normal}%, only until {last}.',
       codeUnknown: 'We do not know this code.',
       codeNeedsTime: 'Code accepted. Please pick a time from {date} above and the {percent}% applies.',
       codeApplied: '✓ {percent}% off is taken (instead of {normal}%).',
@@ -707,6 +709,7 @@
       offHolidayBackOn: 'وإن شاء الله راجعين نستقبلكم يوم {date}.',
       codeLabel: 'كود الخصم',
       codeOffer: 'لغاية {last} بس: بكود {code} تاخد خصم {percent} % بدل {normal} % لما تطلب دلوقتي لميعاد من {date}.',
+      seasonCodeOffer: 'اكتب كود {code} وخد خصم {percent} % بدل {normal} %، لغاية {last} بس.',
       codeUnknown: 'الكود ده مش معروف عندنا.',
       codeNeedsTime: 'الكود مظبوط. اختار فوق ميعاد من {date} والخصم {percent} % يتحسب.',
       codeApplied: '✓ اتخصم {percent} % (بدل {normal} %).',
@@ -1915,6 +1918,11 @@
     return offer && today && today >= offer.from && today < offer.until ? offer : null;
   }
 
+  // The code there is to give today: the closure's while it counts, else the time-limited one.
+  function codeOffer() {
+    return closureOffer() || seasonOffer();
+  }
+
   // The last day the code can be used: its own last day or the closure's, whichever is first.
   function codeLastDay() {
     var ends = [(CFG.order.closureCode || {}).until, (CFG.holiday || {}).until].filter(Boolean).sort();
@@ -1923,10 +1931,11 @@
 
   // 'none' | 'unknown' | 'time' (right code, no time after the closure yet) | 'applied'
   function codeState() {
-    var offer = closureOffer();
+    var offer = codeOffer();
     var typed = String(draft.fCode || '').trim().toUpperCase();
     if (!offer || !typed) return 'none';
     if (typed !== offer.code) return 'unknown';
+    if (offer !== closureOffer()) return 'applied';   // no time condition
     var when = requestedWhen();
     return when && when.date >= CFG.holiday.until ? 'applied' : 'time';
   }
@@ -1940,13 +1949,11 @@
     // Company + collected in person earns the better rate; everything else
     // gets the standard direct-order discount.
     // A code that counts replaces either of them.
-    var code = codeState() === 'applied' ? CFG.order.closureCode : null;
+    var code = codeState() === 'applied' ? codeOffer() : null;
     var pct = code ? code.percent : (form.business && form.type === 'pickup' &&
                CFG.order.businessPickupDiscountPercent != null)
       ? CFG.order.businessPickupDiscountPercent
       : (CFG.order.directDiscountPercent || 0);
-    var season = seasonOffer();
-    if (season) pct = Math.max(pct, season.percent);
     var discount = Math.round(subtotal * pct) / 100;
 
     // The delivery fee sits OUTSIDE the discount: the 10 % is a discount on
@@ -3211,7 +3218,7 @@
 
   // The code field, only while there is a code to give.
   function codeHtml() {
-    return closureOffer()
+    return codeOffer()
       ? field('fCode', t().codeLabel, 'text', '', false) +
         '<p class="cart-code-hint" id="cartCodeHint" role="status"></p>'
       : '';
@@ -3219,15 +3226,18 @@
 
   function paintCode() {
     var host = document.getElementById('cartCodeHint');
-    var offer = closureOffer();
+    var offer = codeOffer();
     if (!host) return;
     var L = t();
     var state = codeState();
     host.className = 'cart-code-hint is-' + state;
+    var closure = closureOffer();
     host.textContent = !offer ? '' : fill(
-      { none: L.codeOffer, unknown: L.codeUnknown, time: L.codeNeedsTime, applied: L.codeApplied }[state],
+      { none: closure ? L.codeOffer : L.seasonCodeOffer, unknown: L.codeUnknown,
+        time: L.codeNeedsTime, applied: L.codeApplied }[state],
       { code: offer.code, percent: offer.percent, normal: CFG.order.directDiscountPercent,
-        date: dayMonth(CFG.holiday.until), last: codeLastDay() });
+        date: closure ? dayMonth(CFG.holiday.until) : '',
+        last: closure ? codeLastDay() : dayMonth(dayBefore(offer.until)) });
   }
 
   function paintSums() {
@@ -3970,7 +3980,7 @@
   function loadPay(done) {
     if (window.KairoPay) { done(true); return; }
     var script = document.createElement('script');
-    script.src = 'pay.js?v=newyear-1';
+    script.src = 'pay.js?v=newyear-2';
     script.onload = function () { done(!!window.KairoPay); };
     script.onerror = function () { done(false); };
     document.head.appendChild(script);
@@ -5250,6 +5260,7 @@
       closureCodeTo: codeLastDay(),
       closurePercent: (CFG.order.closureCode || {}).percent,
       seasonPercent: (CFG.order.seasonOffer || {}).percent,
+      seasonCode: (CFG.order.seasonOffer || {}).code,
       // The two delivery rules as sentences, written from the same config the
       // basket applies. Wherever a page shows a minimum or a threshold it can
       // print the rule with it, and neither can be edited into disagreeing
