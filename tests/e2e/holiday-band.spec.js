@@ -350,21 +350,21 @@ test('the closure code: told on the band, 20 % instead of 10 %, and only for aft
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.locator('.announce-holiday .announce-code')).toHaveText(
-    `Nur bis ${dayMonth(plusDays(2))} vorbestellen und 20 % sparen: Code XMAS20`);
+    `Nur bis ${dayMonth(plusDays(2))} vorbestellen und 20 % sparen: Code NEWYEAR20`);
 
   await addItem(page, 'hummus', 2);
   await openBasket(page);
   const off = page.locator('#cartSums .is-discount');
   const hint = page.locator('#cartCodeHint');
   await expect(off).toContainText('10 %');
-  await expect(hint).toContainText('XMAS20');
+  await expect(hint).toContainText('NEWYEAR20');
   await expect(hint).toContainText('Nur bis ' + dayMonth(plusDays(2)));
 
   await page.fill('#fCode', 'falsch');
   await expect(hint).toContainText('kennen wir leider nicht');
   await expect(off).toContainText('10 %');
 
-  await page.fill('#fCode', 'xmas20');
+  await page.fill('#fCode', 'newyear20');
   await expect(hint).toContainText('wählen Sie oben eine Zeit ab ' + dayMonth(back));
   await expect(off).toContainText('10 %');
 
@@ -373,9 +373,9 @@ test('the closure code: told on the band, 20 % instead of 10 %, and only for aft
   if (!(await when.getAttribute('class')).includes('active')) await when.click();
   await page.fill('#fDate', back);
   await page.fill('#fTime', '18:00');
-  await expect(off).toContainText('Rabattcode XMAS20 −20 %');
+  await expect(off).toContainText('Rabattcode NEWYEAR20 −20 %');
   await expect(hint).toContainText('20 % Rabatt sind abgezogen');
-  await expect(page.locator('#fCode')).toHaveValue('xmas20');
+  await expect(page.locator('#fCode')).toHaveValue('newyear20');
 
   const pickup = page.locator('[data-type="pickup"]');
   if (await pickup.count()) await pickup.click();
@@ -390,7 +390,7 @@ test('the closure code: told on the band, 20 % instead of 10 %, and only for aft
   });
   await page.locator('#cartSend').click();
   await expect(page.locator('[data-checkout-state="refused"]')).toContainText('Der Rabattcode gilt nicht mehr');
-  expect(sent.code).toBe('XMAS20');
+  expect(sent.code).toBe('NEWYEAR20');
   expect(sent.when).toEqual({ date: back, time: '18:00' });
 });
 

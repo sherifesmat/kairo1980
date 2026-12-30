@@ -50,8 +50,9 @@ window.KAIRO_CONFIG = {
        itself: it counts only on these days (`until` is exclusive), only while
        the holiday saved at /admin is running, and only for an order whose
        chosen time is on or after the day we are back. worker/pricing.js decides;
-       the basket mirrors it. null -> no code. (owner, 24.12.2026) */
-    closureCode: { code: 'XMAS20', percent: 20, from: '2026-12-24', until: '2026-12-28' },
+       the basket mirrors it. null -> no code. (owner, 24.12.2026; New Year closure
+       30.12.2026, the same word as seasonOffer below, which stops a day earlier) */
+    closureCode: { code: 'NEWYEAR20', percent: 20, from: '2026-12-30', until: '2027-01-04' },
 
     /* A time-limited code for everybody who types it, delivery or pickup. It counts
        for orders PLACED on these days (Berlin, `until` is exclusive), replaces the
