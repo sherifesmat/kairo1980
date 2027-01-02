@@ -31,7 +31,8 @@
 import { orderingNow } from './settings.js';
 import { parseMenu, effectiveMenu, effectiveSoldOut } from './site-data.js';
 import { priceOf } from './pricing.js';
-import { withServiceMode } from './service-mode.js';
+import { withServiceMode, matchingClose } from './service-mode.js';
+import { bandsAt, withBands } from './bands.js';
 import { withMenuInForce, menuRevision, menuIsTold } from './menu-document.js';
 
 const DAYS = [
@@ -183,16 +184,41 @@ function hoursTable(hours) {
 const HOURS_BLOCK = /(<!--hours:start-->)[\s\S]*?(<!--hours:end-->)/;
 const SCHEMA_BLOCK = /(<script id="restaurantSchema"[^>]*>)([\s\S]*?)(<\/script>)/;
 
+/* The collection-only guide is for the collection-only mode. `hidden` keeps it
+   from a guest and not from a reader of the markup, who met "Nur Abholung" on a
+   page that delivers — so while we deliver it is not sent at all. */
+function withoutPickupGuide(html) {
+  const m = /<section\b[^>]*class="pickup-guide"[^>]*>/.exec(html);
+  const end = m ? matchingClose(html, 'section', m.index + m[0].length) : -1;
+  return end < 0 ? html : html.slice(0, m.index) + html.slice(end + '</section>'.length);
+}
+
+/* The same fact in the structured data: a mode that does not deliver names one
+   town and one way of getting the food. order.js says the town too; it never
+   said the rest, and a crawler without JavaScript read neither. */
+const PICKUP_METHOD = 'http://purl.org/goodrelations/v1#DeliveryModePickUp';
+function collectionOnly(data) {
+  data.areaServed = ['Hockenheim'];
+  if (data.hasDeliveryMethod) data.hasDeliveryMethod = [PICKUP_METHOD];
+  if (data.potentialAction) {
+    data.potentialAction.deliveryMethod = [PICKUP_METHOD];
+    delete data.potentialAction.priceSpecification;
+  }
+}
+
 /**
  * @param {string} html the page as published
  * @param {object} settings from readSettings()
+ * @param {number} now the moment it is sent
  */
-export function withLiveData(html, settings) {
+export function withLiveData(html, settings, now = Date.now()) {
   const { hours, ordering } = settings;
   // The menu first: everything below writes into whichever is in force.
   let out = withMenuInForce(html, settings);
   const soldOut = effectiveSoldOut(parseMenu(out).dishes, settings.soldOut);
   out = withServiceMode(out, settings.serviceMode, hours);
+  if (settings.serviceMode === 'delivery') out = withoutPickupGuide(out);
+  out = withBands(out, settings, now);
 
   out = withPrices(out, settings.prices);
   out = withAddons(out, settings.addons);
@@ -255,7 +281,7 @@ export function withLiveData(html, settings) {
      the second fact. The island still carries the two facts SEPARATELY: the
      band is drawn from the dates, the till from the verdict, and merging them
      there would leave one of the two unable to say what it is for. */
-  if (!orderingNow(settings).open) {
+  if (!orderingNow(settings, now).open) {
     out = out.replace(/<html(\s|>)/, '<html data-ordering="off"$1');
   }
 
@@ -264,6 +290,7 @@ export function withLiveData(html, settings) {
       try {
         const data = JSON.parse(body);
         data.openingHoursSpecification = schemaHours(hours);
+        if (settings.serviceMode === 'pickup') collectionOnly(data);
 
         /* Set when there is a holiday, REMOVED when there is not. A stale
            closure in the markup is the one failure worth guarding here: it
@@ -293,7 +320,7 @@ export function withLiveData(html, settings) {
  *  file behind it does. Without this, `must-revalidate` faithfully revalidates
  *  its way back to a cached copy stating last month's hours, because the asset
  *  it was built from never moved. */
-export function liveETag(assetETag, settings) {
+export function liveETag(assetETag, settings, now = Date.now()) {
   const base = (assetETag || 'none').replace(/^W\//, '').replace(/"/g, '');
   const state = settings.ordering.open ? 'open' : `off:${settings.ordering.resumesAt}`;
   // The sold-out set is stated in the markup too, so a change to it has to make
@@ -342,7 +369,12 @@ export function liveETag(assetETag, settings) {
 
   const menu = `m${!menuIsTold(settings) ? 'unknown' : settings.menu ? settings.menu.identity : '0'}`;
 
-  return `W/"${base}~${menu}~${settings.hoursVersion}~${settings.soldOutVersion || '0'}~${state}~${extension}~${shift}~${holiday}~${greeting}~${prices}~${addons}"`;
+  /* What the clock alone decides: which band is up, and whether a holiday has
+     begun. No row is written when either changes, so without this the copy from
+     the evening before would answer 304 through the first morning away. */
+  const clock = `c${digest(JSON.stringify([bandsAt(settings, now), orderingNow(settings, now).open]))}`;
+
+  return `W/"${base}~${menu}~${settings.hoursVersion}~${settings.soldOutVersion || '0'}~${state}~${extension}~${shift}~${holiday}~${greeting}~${prices}~${addons}~${clock}"`;
 }
 
 /* --- prices changed at /admin ---------------------------------------------

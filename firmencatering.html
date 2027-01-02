@@ -12,7 +12,7 @@
       data-de="Firmencatering aus Hockenheim für Walldorf, Wiesloch und Schwetzingen: ägyptische Küche für Meetings und Firmenfeiern. Ab 80 € gratis geliefert."
       data-en="Corporate catering from Hockenheim to Walldorf, Wiesloch and Schwetzingen: Egyptian food for meetings and company events. Allergens listed, free delivery from €80."
       data-ar="تجهيز أكل الشركات والمكاتب من KAIRO 1980 في هوكنهايم: أكل مصري للاجتماعات وغداء الفريق وحفلات الشركة في فالدورف وفيسلوخ وشفيتسينجن وسانت ليون-روت وكل منطقة راين-نيكار. مسببات الحساسية مكتوبة مع كل طبق، والأطباق النباتية والفيجن متعلّمة."
-      content="Firmencatering und Büro-Catering von KAIRO 1980, Hockenheim: ägyptische Küche für Meetings, Team-Lunches und Firmenfeiern in Walldorf, Wiesloch, Schwetzingen, St. Leon-Rot und im ganzen Rhein-Neckar-Kreis. Allergene bei jedem Gericht, vegane und vegetarische Gerichte gekennzeichnet." data-pickup-de="Mittagessen für Ihr Team zum Abholen in Hockenheim: frisch gekochte ägyptische Küche, online bestellt, in der Rostocker Straße 20a abgeholt. Keine Lieferung." data-pickup-en="Team lunch for pickup in Hockenheim: fresh Egyptian food, ordered online and collected at Rostocker Straße 20a. No delivery." data-pickup-ar="غدا لفريقك للاستلام في هوكنهايم: أكل مصري طازة، تطلبه أونلاين وتستلمه من Rostocker Straße 20a. مفيش توصيل.">
+      content="Firmencatering aus Hockenheim für Walldorf, Wiesloch und Schwetzingen: ägyptische Küche für Meetings und Firmenfeiern. Ab 80 € gratis geliefert." data-pickup-de="Mittagessen für Ihr Team zum Abholen in Hockenheim: frisch gekochte ägyptische Küche, online bestellt, in der Rostocker Straße 20a abgeholt. Keine Lieferung." data-pickup-en="Team lunch for pickup in Hockenheim: fresh Egyptian food, ordered online and collected at Rostocker Straße 20a. No delivery." data-pickup-ar="غدا لفريقك للاستلام في هوكنهايم: أكل مصري طازة، تطلبه أونلاين وتستلمه من Rostocker Straße 20a. مفيش توصيل.">
 <meta name="keywords" class="t" data-t="content"
       data-de="Firmencatering Walldorf, Firmencatering Wiesloch, Büro-Catering Hockenheim, Meeting-Catering Rhein-Neckar, Team-Lunch Büro Schwetzingen, Catering St. Leon-Rot, Firmenbestellung Essen Hockenheim, ägyptisches Catering Rhein-Neckar, veganes Büro-Catering, KAIRO 1980"
       data-en="corporate catering Walldorf, corporate catering Wiesloch, office catering Hockenheim, meeting catering Rhein-Neckar, team lunch Schwetzingen, catering St. Leon-Rot, Egyptian catering Rhein-Neckar, vegan office catering, KAIRO 1980"
@@ -96,10 +96,10 @@
      the delivery towns and the structured data all come out of config.js and
      zones.js through it. It builds no basket on a page that carries no menu. -->
 <script src="lang.js" defer></script>
-<script src="zones.js?v=newyear-3" defer></script>
-<script src="postcode.js?v=newyear-3" defer></script>
-<script src="config.js?v=newyear-3" defer></script>
-<script src="order.js?v=newyear-3" defer></script>
+<script src="zones.js?v=menu-1" defer></script>
+<script src="postcode.js?v=menu-1" defer></script>
+<script src="config.js?v=menu-1" defer></script>
+<script src="order.js?v=menu-1" defer></script>
 </head>
 <body>
 
@@ -139,7 +139,7 @@
   <span class="announce-text t"
         data-de="KAIRO 1980 macht Pause — vom {holidayFrom} bis {holidayTo} bleibt die Küche geschlossen. Ab {holidayBack} sind wir, so Gott will, wieder für Sie da."
         data-en="KAIRO 1980 is taking a break — the kitchen is closed from {holidayFrom} to {holidayTo}. God willing, we will be back for you on {holidayBack}."
-        data-ar="KAIRO 1980 في إجازة — المطبخ مقفول من {holidayFrom} لغاية {holidayTo}. وإن شاء الله راجعين نستقبلكم يوم {holidayBack}.">KAIRO 1980 macht Pause — vom 9. September bis 18. September bleibt die Küche geschlossen. Ab 19. September sind wir, so Gott will, wieder für Sie da.</span>
+        data-ar="KAIRO 1980 في إجازة — المطبخ مقفول من {holidayFrom} لغاية {holidayTo}. وإن شاء الله راجعين نستقبلكم يوم {holidayBack}.">KAIRO 1980 macht Pause.</span>
   <a class="announce-code t" href="/#speisekarte" data-requires="closure-code" hidden
      data-de="Nur bis {closureCodeTo} vorbestellen und {closurePercent} % sparen: Code {closureCode}"
      data-en="Only until {closureCodeTo}: {closurePercent}% off pre-orders for {holidayBack} or later with code {closureCode}"
@@ -158,10 +158,11 @@
      "we are away" that outlives the holiday turns away a guest standing in
      front of an open shop. No clock, no band.
 
-     The three dates are filled from config.js -> holiday by applyConfig(), and
-     only two of them are stored: the last closed day is derived from `until`,
-     which is the day we are back, so the two can never disagree. The literals
-     below are the no-JavaScript fallback and nothing else.
+     The three dates are filled from the two saved at /admin, by the Worker
+     before the page is sent (worker/bands.js) and by applyConfig() after it:
+     the last closed day is derived from `until`, which is the day we are back,
+     so the two can never disagree. No date is ever typed here — the last one
+     that was, a September closure, was still in the markup in January.
 
      Not a link: it asks for nothing and there is nowhere useful to send a
      reader who has just been told the kitchen is shut. -->
@@ -397,6 +398,8 @@
     </nav>
     <nav class="footer-links t" data-t="aria-label" aria-label="Rechtliches" data-de="Rechtliches" data-en="Legal" data-ar="روابط قانونية">
       <a href="/#speisekarte" class="t" data-de="Speisekarte" data-en="Menu" data-ar="المنيو">Speisekarte</a>
+      <span class="footer-dot" aria-hidden="true">·</span>
+      <a href="/speisekarte" class="t" data-de="Gerichte erklärt" data-en="Dishes explained" data-ar="حكاية الأطباق">Gerichte erklärt</a>
       <span class="footer-dot" aria-hidden="true">·</span>
       <a href="/impressum" class="t" data-de="Impressum" data-en="Legal notice" data-ar="بيانات الناشر">Impressum</a>
       <span class="footer-dot" aria-hidden="true">·</span>

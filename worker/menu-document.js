@@ -42,11 +42,11 @@ const ADDITIVES = new Map(['colour', 'preservative', 'nitrite_salt', 'nitrate', 
   'antioxidant', 'flavour_enhancer', 'blackened', 'waxed', 'phosphate', 'sweeteners', 'phenylalanine',
   'laxative', 'quinine'].map((word) => [word, word]));
 /** Each diet's class on the page, and its words. */
-const DIETS = {
+export const DIETS = {
   vegetarian: ['veg', { de: 'Vegetarisch', en: 'Vegetarian', ar: 'نباتي' }],
   vegan: ['v', { de: 'Vegan', en: 'Vegan', ar: 'نباتي بالكامل' }]
 };
-const FROM = { de: 'ab', en: 'from', ar: 'من' };
+export const FROM = { de: 'ab', en: 'from', ar: 'من' };
 
 /** What this site can print. KBOSS offers its owner nothing else for it. */
 export const PRINTS = {
@@ -276,7 +276,7 @@ function references(dishes, groups, no) {
 }
 
 /** The least a dish can cost: its own price and the cheapest of each choice. */
-const cheapest = (d) => (d.price || 0)
+export const cheapest = (d) => (d.price || 0)
   + d.choices.reduce((sum, g) => sum + Math.min(...g.options.map((o) => o.price || 0)), 0);
 
 /* The longest basket line this dish can be: the till refuses a longer key, and its name and
