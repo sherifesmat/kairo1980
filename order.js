@@ -4025,7 +4025,7 @@
   function loadPay(done) {
     if (window.KairoPay) { done(true); return; }
     var script = document.createElement('script');
-    script.src = 'pay.js?v=newyear-3';
+    script.src = 'pay.js?v=menu-1';
     script.onload = function () { done(!!window.KairoPay); };
     script.onerror = function () { done(false); };
     document.head.appendChild(script);
@@ -5328,6 +5328,8 @@
         : ''
     };
 
+    bandValues = values;
+
     [].forEach.call(document.querySelectorAll('[data-cfg]'), function (el) {
       var value = values[el.getAttribute('data-cfg')];
       if (value !== undefined && value !== null) el.textContent = value;
@@ -5340,9 +5342,7 @@
       var tpl = pickupOnly() ? el.getAttribute('data-pickup-' + lang()) : null;
       if (tpl === null) tpl = el.getAttribute('data-' + lang());
       if (!tpl || tpl.indexOf('{') === -1) return;
-      el.textContent = tpl.replace(/\{(\w+)\}/g, function (whole, key) {
-        return values[key] !== undefined && values[key] !== null ? values[key] : whole;
-      });
+      el.textContent = fillFrom(tpl, values);
     });
 
     renderDeliveryNotice();
@@ -5427,6 +5427,29 @@
     return !!today && today < h.until;
   }
 
+  function fillFrom(tpl, values) {
+    return tpl.replace(/\{(\w+)\}/g, function (whole, key) {
+      return values[key] !== undefined && values[key] !== null ? values[key] : whole;
+    });
+  }
+
+  /* A band that is not up says nothing, and is not merely out of sight: an
+     offer that has ended, left in the page under `hidden`, is still there for
+     everything that reads the page instead of looking at it. The words live in
+     the data-* attributes and are written the minute the band goes up.
+     worker/bands.js does the same before the page is sent. */
+  var bandValues = {};
+  function setBand(name, on) {
+    [].forEach.call(document.querySelectorAll('[data-requires="' + name + '"]'), function (el) {
+      el.hidden = !on;
+      var texts = el.classList.contains('t') ? [el] : [].slice.call(el.querySelectorAll('.t'));
+      texts.forEach(function (node) {
+        var text = on ? fillFrom(node.getAttribute('data-' + lang()) || '', bandValues) : '';
+        if (node.textContent !== text) node.textContent = text;
+      });
+    });
+  }
+
   /* One band at a time, and which one is not a preference. A holiday says the
      kitchen is shut; the other two invite an order — so while it runs it is
      the only thing the bar can honestly say, and both of the others stand
@@ -5440,22 +5463,12 @@
     var event = !holiday && !season && !greeting && bandRunning(CFG.event, now);
     var businessOn = !!(CFG.business || {}).enabled && !holiday && !season && !greeting && !event;
 
-    [].forEach.call(document.querySelectorAll('[data-requires="holiday"]'), function (el) {
-      el.hidden = !holiday;
-    });
-    var codeOn = holiday && !!closureOffer(now);
-    [].forEach.call(document.querySelectorAll('[data-requires="closure-code"]'), function (el) {
-      el.hidden = !codeOn;
-    });
-    [].forEach.call(document.querySelectorAll('[data-requires="celebration"]'), function (el) {
-      el.hidden = !greeting;
-    });
-    [].forEach.call(document.querySelectorAll('[data-requires="season-offer"]'), function (el) {
-      el.hidden = !season;
-    });
-    [].forEach.call(document.querySelectorAll('[data-requires="event"]'), function (el) {
-      el.hidden = !event;
-    });
+    setBand('holiday', holiday);
+    // Inside the holiday band, so it is asked after it and has the last word on itself.
+    setBand('closure-code', holiday && !!closureOffer(now));
+    setBand('celebration', greeting);
+    setBand('season-offer', season);
+    setBand('event', event);
     [].forEach.call(document.querySelectorAll('.announce[data-requires="business"]'), function (el) {
       el.hidden = !businessOn;
     });

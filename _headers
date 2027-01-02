@@ -37,6 +37,11 @@
   Cache-Control: public, max-age=0, must-revalidate
 /firmencatering.html
   Cache-Control: public, max-age=0, must-revalidate
+# And the menu to read: every dish, price and sold-out mark on it is the live one.
+/speisekarte
+  Cache-Control: public, max-age=0, must-revalidate
+/speisekarte.html
+  Cache-Control: public, max-age=0, must-revalidate
 /config.js
   Cache-Control: public, max-age=0, must-revalidate
 /zones.js

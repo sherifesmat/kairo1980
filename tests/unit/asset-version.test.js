@@ -20,8 +20,8 @@ function versionsIn(html, name) {
 }
 
 test('every checkout script is loaded at one version, on every page that sells', () => {
-  const tags = ['index.html', 'firmencatering.html'].flatMap((page) => versionsIn(read(page), page));
-  for (const page of ['index.html', 'firmencatering.html']) {
+  const tags = ['index.html', 'firmencatering.html', 'speisekarte.html'].flatMap((page) => versionsIn(read(page), page));
+  for (const page of ['index.html', 'firmencatering.html', 'speisekarte.html']) {
     assert.deepEqual(tags.filter((t) => t[2] === page).map((t) => t[0]).sort(), [...CHECKOUT].sort(), page);
   }
   const versions = new Set(tags.map((t) => t[1]));

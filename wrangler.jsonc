@@ -33,12 +33,15 @@
     // file and would publish whatever config.js said on the day it shipped.
     "run_worker_first": [
       "/", "/firmencatering",
+      // The menu to read: its dishes are written in from the menu in force.
+      "/speisekarte",
       // What Google shows now, laid over the weekly file (worker/reviews.js).
       "/reviews.json",
       // The .html twins, so the Worker can answer 301 instead of the
       // platform's 307. Named one by one: googled7bbc73984e8deda.html is
       // Google's verification file and must never be redirected.
       "/index.html", "/impressum.html", "/datenschutz.html", "/firmencatering.html",
+      "/speisekarte.html",
       // Served as-is with a 200. Google asks for this exact URL, and a
       // verification that relies on a redirect being followed can lapse.
       "/googled7bbc73984e8deda.html"

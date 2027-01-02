@@ -815,7 +815,7 @@ test('the published pages still carry the markers the rewrite needs', async () =
   // Both live pages go through the Worker, or one of them publishes whatever
   // config.js said on the day it shipped.
   const wrangler = readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8');
-  for (const path of ['"/"', '"/firmencatering"']) {
+  for (const path of ['"/"', '"/firmencatering"', '"/speisekarte"']) {
     assert.ok(wrangler.includes(path), `run_worker_first must name ${path}`);
   }
 });

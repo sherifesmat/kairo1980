@@ -12,7 +12,7 @@
    from the request body. */
 
 import { quote, PricingError, toAmount, refuseIfMenuMoved } from './pricing.js';
-import { CONFIG } from './site-data.js';
+import { CONFIG, menuPage } from './site-data.js';
 import * as store from './payments/store.js';
 import { providerFor, providerForMethod, availableMethods, publicKeys } from './payments/providers.js';
 import { ProviderError } from './payments/errors.js';
@@ -20,6 +20,8 @@ import { recordRefund, REFUNDS_JSON, REFUNDS_COMPLETE, refundNews, refundNewsSta
 import * as admin from './admin/index.js';
 import { readSettings, orderingNow } from './settings.js';
 import { withLiveData, liveETag } from './page-render.js';
+import { withMenuGuide } from './menu-guide.js';
+import { menuRevision } from './menu-document.js';
 import { dayOf, timeOf, instantOf } from './berlin.js';
 import { sendOrderNotification, sendCashOrderNotification, sendOrderCorrection, sendPaymentConflict } from './notify.js';
 import { runRetention } from './retention.js';
@@ -1567,7 +1569,7 @@ const CHECKOUT_CSP = [
 /* --- serving a page --------------------------------------------------------
    Every path that is not /api/ or /admin is still a static file, handed back
    byte for byte — with one exception, and it is the reason `run_worker_first`
-   names these two paths. The pages that STATE the opening hours get them
+   names these paths. The pages that STATE the opening hours get them
    written in from the database on the way out, so that a crawler which does
    not run JavaScript still reads the hours the restaurant actually keeps.
 
@@ -1577,7 +1579,8 @@ const CHECKOUT_CSP = [
    unconditionally, and the 304 is decided against an ETag that includes what
    the settings say. */
 
-const LIVE_PAGES = new Set(['/', '/firmencatering']);
+const MENU_GUIDE = '/speisekarte';
+const LIVE_PAGES = new Set(['/', '/firmencatering', MENU_GUIDE]);
 
 async function asset(request, env, url) {
   if (!LIVE_PAGES.has(url.pathname)) return env.ASSETS.fetch(request);
@@ -1590,7 +1593,17 @@ async function asset(request, env, url) {
   if (!(response.headers.get('content-type') || '').includes('text/html')) return response;
 
   const settings = await readSettings(env);
-  const etag = liveETag(response.headers.get('etag'), settings);
+
+  /* The guide says what the ordering page sells, so its tag names that page's
+     menu as well as its own file. Where index.html cannot be read the guide
+     still answers, and sends the reader to the ordering page. */
+  let index = null;
+  let file = response.headers.get('etag');
+  if (url.pathname === MENU_GUIDE) {
+    try { index = await menuPage(env); } catch (err) { console.error('menu guide: no menu', err && err.message); }
+    file = `${(file || 'none').replace(/^W\//, '').replace(/"/g, '')}-${index ? menuRevision(index, settings) : 'none'}`;
+  }
+  const etag = liveETag(file, settings);
 
   if (matches(request.headers.get('if-none-match'), etag)) {
     return new Response(null, {
@@ -1602,7 +1615,9 @@ async function asset(request, env, url) {
     });
   }
 
-  const out = new Response(withLiveData(await response.text(), settings), response);
+  let html = await response.text();
+  if (url.pathname === MENU_GUIDE) html = withMenuGuide(html, index, settings);
+  const out = new Response(withLiveData(html, settings), response);
   out.headers.set('ETag', etag);
   // The body no longer matches the file's own length or hash.
   out.headers.delete('content-length');
@@ -1634,7 +1649,8 @@ const TWINS = {
   '/index.html': '/',
   '/impressum.html': '/impressum',
   '/datenschutz.html': '/datenschutz',
-  '/firmencatering.html': '/firmencatering'
+  '/firmencatering.html': '/firmencatering',
+  '/speisekarte.html': '/speisekarte'
 };
 
 /* Google's site-verification file, served at exactly the URL Google asks for.

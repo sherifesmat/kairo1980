@@ -20,6 +20,7 @@ const SITE = 'https://kairo1980.de';
 const PAGES = [
   { path: '/', canonical: `${SITE}/` },
   { path: '/firmencatering', canonical: `${SITE}/firmencatering` },
+  { path: '/speisekarte', canonical: `${SITE}/speisekarte` },
   { path: '/impressum', canonical: `${SITE}/impressum` },
   { path: '/datenschutz', canonical: `${SITE}/datenschutz` }
 ];
@@ -121,6 +122,7 @@ test('the .html twin of every page redirects to the canonical path', async ({ pa
   const twins = [
     ['/index.html', '/'],
     ['/firmencatering.html', '/firmencatering'],
+    ['/speisekarte.html', '/speisekarte'],
     ['/impressum.html', '/impressum'],
     ['/datenschutz.html', '/datenschutz']
   ];
@@ -158,8 +160,8 @@ test('the structured data names the same origin the canonical does',
     expect(live.hasMenu['@type']).toBe('Menu');
   });
 
-/* The menu deliberately has no page of its own: it is the homepage's primary
-   content, and the basket that goes with it only works under the checkout CSP
+/* The menu to ORDER from has no page of its own: it is the homepage's primary
+   content (/speisekarte only explains the dishes), and the basket that goes with it only works under the checkout CSP
    that names '/'. So #speisekarte is a published address — printed on the
    Google and Apple place cards — and these are the links that have to keep
    resolving to something. */
@@ -297,7 +299,7 @@ test('the .html twins move permanently, and the verification file does not move 
   /* A 307 says the old URL may come back, so a crawler keeps it, keeps asking
      for it, and keeps the ranking split across two addresses. These pages have
      lived at the extensionless paths since launch. */
-  for (const path of ['/index.html', '/impressum.html', '/datenschutz.html', '/firmencatering.html']) {
+  for (const path of ['/index.html', '/impressum.html', '/datenschutz.html', '/firmencatering.html', '/speisekarte.html']) {
     const res = await request.get(path, { maxRedirects: 0 });
     expect(res.status(), `${path} should move permanently`).toBe(301);
   }
@@ -325,7 +327,7 @@ test('every URL in the sitemap answers 200 without redirecting', async ({ reques
 });
 
 test('no page leaves an unfilled {placeholder} on screen, in any language', async ({ page }) => {
-  // Twenty-four navigations: four pages, three languages, cleared between each.
+  // Thirty navigations: five pages, three languages, cleared between each.
   test.slow();
   /* applyConfig() fills {freeDeliveryFrom} and friends at runtime. One that
      survives is a config value that no longer exists, and it reaches the guest

@@ -29,6 +29,8 @@ PAGES = [
     # ordering page, so a changed threshold or a new postcode changes this page
     # too — even though its own markup was not touched.
     ('/firmencatering',  ['firmencatering.html', 'config.js', 'zones.js', 'order.js'], '0.8', 'monthly'),
+    # Its dishes are index.html's, so a changed menu changes this page too.
+    ('/speisekarte',     ['speisekarte.html', 'index.html', 'worker/menu-guide.js'], '0.7', 'weekly'),
     ('/impressum',       ['impressum.html'],  '0.2', 'yearly'),
     ('/datenschutz',     ['datenschutz.html'], '0.2', 'yearly'),
 ]

@@ -2246,3 +2246,23 @@ body.pickup-only .pickup-guide { display:block; }
   .pickup-guide h2 { font-size:27px; }
   .pickup-guide-details { grid-template-columns:1fr; gap:18px; }
 }
+
+/* /speisekarte: the menu to read (worker/menu-guide.js). It borrows the menu's
+   own rows and headings; only what the ordering page does not have is here. */
+.menu-guide .menu-title { margin-bottom: 20px; }
+.guide-lead { max-width: 62ch; font-size: 15px; line-height: 1.8; color: #5a4020; }
+.guide-cta { margin: 28px 0 0; }
+.menu-guide .mitem { scroll-margin-top: 116px; }
+.guide-diet { margin-top: 44px; padding: 22px 24px; background: #fcf9f4; }
+.guide-diet-title { font-family: 'Cormorant Garamond', serif; font-size: 24px; font-weight: 400; color: #1c1409; margin-bottom: 12px; }
+.guide-diet ul { list-style: none; }
+.guide-diet li { font-size: 14px; line-height: 2.1; color: #b8914a; }
+.guide-diet li .tag { margin-inline-end: 8px; }
+.guide-diet a,
+.menu-guide .menu-legal a,
+.guide-address a,
+.menu-guide-link a { color: #7a5a22; text-underline-offset: 3px; }
+.guide-visit { max-width: 520px; margin-top: 52px; }
+.guide-address { margin-top: 16px; font-size: 14px; }
+.menu-guide-link { margin-top: 28px; text-align: center; font-size: 14px; }
+@media (max-width: 900px) { .menu-guide .mitem { scroll-margin-top: 86px; } }

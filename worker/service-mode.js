@@ -82,7 +82,7 @@ export function pickupWeekSummary(hours, language = 'de') {
 }
 
 
-function matchingClose(html, name, from) {
+export function matchingClose(html, name, from) {
   const tags = new RegExp('</?' + name + '\\b[^>]*>', 'gi');
   tags.lastIndex = from;
   let depth = 1;
