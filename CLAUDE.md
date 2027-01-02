@@ -42,6 +42,7 @@ loudly, and with a message that names everything except the cause.
 ```
 index.html   markup only — no inline script, no inline style, ever
 firmencatering.html  the corporate offer as its own URL (/firmencatering)
+speisekarte.html  the menu to READ (/speisekarte) — names no dish, see below
 lang.js      language: detection, memory, direction, the switch (all pages)
 config.js    every business rule and feature flag
 zones.js     GENERATED from data/delivery_zones.xlsx — never hand-edit
@@ -226,14 +227,27 @@ are only the no-JavaScript fallback — update both or neither.
   move it, because that is the only thing that moves the URL. The suite missed
   it because `playwright.config.js` pins `locale: 'de-DE'`; the canonical tests
   now also run under `en-GB` and `ar-EG`.
-- **The menu is a section, not a page.** `#speisekarte` is the homepage's
-  primary content and the address printed on the Google and Apple place cards.
-  It stays there because the basket and the checkout CSP both belong to `/`,
-  because the homepage already emits the whole menu as `hasMenu` structured
-  data, and because a `/speisekarte` page would compete with `/` for the one
-  search the homepage exists to win. This is the opposite call to
-  `/firmencatering`, and for the opposite reason: *Firmencatering Walldorf* is
-  a search the homepage cannot answer, "Speisekarte" is the search it IS.
+- **The menu to ORDER from is a section, not a page.** `#speisekarte` is the
+  homepage's primary content and the address printed on the Google and Apple
+  place cards. It stays there because the basket and the checkout CSP both
+  belong to `/`, and because the homepage already emits the whole menu as
+  `hasMenu` structured data.
+- **`/speisekarte` is the menu to READ, and holds no dish of its own.** It
+  explains the dishes to somebody who came from a search (what it is, what is
+  vegan, what it costs now) and sends them to `/#speisekarte` to order. It
+  exists since January 2027; before that it was refused, because a second menu
+  competes with `/`. So keep the two apart: its title and heading ask what the
+  dishes ARE, never "Ägyptisches Restaurant Hockenheim". `worker/menu-guide.js`
+  writes every row from the menu in force, prices and sold-out marks included —
+  never type a dish or a price into `speisekarte.html`. Its rows carry no
+  `data-item`, which is what keeps the basket and the checkout off it, and no
+  allergens: the full declaration is on the ordering page, and the page says so.
+- **A band that is not up says nothing, in the markup too.** `worker/bands.js`
+  decides the bands before the page is sent and `renderBands()` in `order.js`
+  decides them again on an open tab: one rule, twice, held together by
+  `tests/e2e/menu-guide.spec.js`. The text of a dated band lives in its `data-*`
+  templates; its fallback text carries no date and no code, ever. A September
+  closure typed there was still being read out of the page in January.
 - **A page that can be found alone must be complete alone.** Whoever lands on
   `/firmencatering` from a search may never see the menu, so LMIV, the PAngV
   price notice and § 19 UStG are stated there in full rather than one click

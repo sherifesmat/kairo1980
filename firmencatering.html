@@ -116,8 +116,10 @@
     <li><a href="/#ueber-uns" class="t" data-de="Über uns" data-en="About us" data-ar="من إحنا">Über uns</a></li>
     <li><a href="/#speisekarte" class="t" data-de="Speisekarte" data-en="Menu" data-ar="المنيو">Speisekarte</a></li>
     <!-- Same entry as on the homepage, so the navigation does not change shape
-         between pages. aria-current marks it as the page being read. -->
-    <li><a href="/firmencatering" aria-current="page" class="t" data-de="Firmen" data-en="Business" data-ar="الشركات">Firmen</a></li>
+         between pages. aria-current marks it as the page being read, and
+         data-requires lets a phone drop it: without that the Arabic button
+         was pushed off the screen. -->
+    <li data-requires="business"><a href="/firmencatering" aria-current="page" class="t" data-de="Firmen" data-en="Business" data-ar="الشركات">Firmen</a></li>
     <li class="nav-hide-sm"><a href="#faq" class="t" data-de="FAQ" data-en="FAQ" data-ar="أسئلة شائعة">FAQ</a></li>
     <li><a href="/#kontakt" class="t" data-de="Kontakt" data-en="Contact" data-ar="تواصل معانا">Kontakt</a></li>
   </ul>

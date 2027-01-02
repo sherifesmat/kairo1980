@@ -16,10 +16,16 @@ test('a reader finds the dishes and one tap leads to the basket, which still wor
   await page.locator('.guide-diet a[href="#gericht-hummus"]').click();
   await expect(page.locator('#gericht-hummus .mname')).toBeInViewport();
 
-  // Before the dishes, without scrolling past them.
+  // Not under what is pinned to the top: the nav, and the band while we are away.
+  await expect.poll(() => page.evaluate(() => {
+    const box = document.querySelector('#gericht-hummus .mname').getBoundingClientRect();
+    return !!document.elementFromPoint(box.left + 5, box.top + 5)?.closest('#gericht-hummus');
+  })).toBe(true);
+
+  // Before the dishes, and on the first screen unless the closure band fills it.
   await page.goto(PATH);
   const order = page.locator('.guide-cta a').first();
-  await expect(order).toBeInViewport();
+  if (await page.locator('.announce-holiday').isHidden()) await expect(order).toBeInViewport();
   await order.click();
   await expect(page).toHaveURL(/\/#speisekarte$/);
   await addItem(page, 'hummus', 2);
@@ -70,6 +76,39 @@ test('the three languages, and nothing wider than the phone in any of them', asy
     const left = await page.evaluate((l) => [...document.querySelectorAll('.menu-guide .t')]
       .filter((el) => el.textContent !== el.getAttribute('data-pickup-' + l) && el.textContent !== el.getAttribute('data-' + l)).length, lang);
     expect(left).toBe(0);
+  }
+});
+
+test('on a phone every language button is on the screen, on every page with a menu bar', async ({ page }) => {
+  test.setTimeout(120000);
+  for (const width of [320, 360, 412]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ['/', '/firmencatering', PATH]) {
+      for (const lang of ['de', 'en', 'ar']) {
+        await page.goto(path + '?lang=' + lang);
+        await expect(page.locator('html')).toHaveAttribute('lang', lang);
+        for (const button of ['#btn-de', '#btn-en', '#btn-ar']) {
+          const box = await page.locator(button).boundingBox();
+          expect(box.x, `${path} ${lang} ${button} at ${width}`).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width, `${path} ${lang} ${button} at ${width}`).toBeLessThanOrEqual(width);
+        }
+      }
+    }
+  }
+});
+
+test('a dish jump clears the sticky header on narrow phones', async ({ page }) => {
+  test.setTimeout(90000);
+  for (const width of [320, 360, 412]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const lang of ['de', 'en', 'ar']) {
+      await page.goto(PATH + '?lang=' + lang);
+      await page.locator('.guide-diet a[href="#gericht-hummus"]').click();
+      await expect.poll(() => page.evaluate(() => {
+        const box = document.querySelector('#gericht-hummus .mname').getBoundingClientRect();
+        return !!document.elementFromPoint(box.left + 5, box.top + 5)?.closest('#gericht-hummus');
+      }), {message: `${lang} at ${width}px`}).toBe(true);
+    }
   }
 });
 
