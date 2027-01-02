@@ -2266,3 +2266,11 @@ body.pickup-only .pickup-guide { display:block; }
 .guide-address { margin-top: 16px; font-size: 14px; }
 .menu-guide-link { margin-top: 28px; text-align: center; font-size: 14px; }
 @media (max-width: 900px) { .menu-guide .mitem { scroll-margin-top: 86px; } }
+/* Keep all three language controls within even the narrowest nav. About us
+   remains available on the homepage and in the footer; the menu and contact
+   are the links a hungry guest needs here. */
+@media (max-width: 360px) {
+  .nav-links li:first-child { display: none; }
+}
+/* The closure band stays under the nav, so a dish has to clear both. */
+.announce-holiday:not([hidden]) ~ .menu-guide .mitem { scroll-margin-top: 260px; }

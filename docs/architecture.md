@@ -67,7 +67,6 @@ URL:
 
 | Section today | Future page | Already has |
 | --- | --- | --- |
-| `#speisekarte` | `/speisekarte` | own heading, Menu schema, orderable items |
 | `#firmen` | `/firmenbestellungen` | own heading, business config flag |
 | `#liefergebiet` | `/liefergebiet` | generated from zone data |
 | `#faq` | `/faq` | FAQPage schema generated from the DOM |
